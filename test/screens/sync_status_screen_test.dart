@@ -69,6 +69,10 @@ class _FakeDomainRepository extends DomainRepository {
       Stream.value(priceSnapshots);
 
   @override
+  Stream<List<ldb.RecurringTransactionTemplate>> watchRecurringTemplates() =>
+      Stream.value(const []);
+
+  @override
   Stream<ldb.Setting?> watchSetting(String id) => Stream.value(null);
 }
 

@@ -55,6 +55,26 @@ class _FakeDomainRepository extends DomainRepository {
   Stream<ldb.Setting?> watchSetting(String id) => Stream.value(null);
 
   @override
+  Stream<Map<String, RecordSyncStatus>> watchRecordStatuses() =>
+      Stream.value(const {});
+
+  @override
+  Stream<SyncCounts> watchSyncCounts() =>
+      Stream.value(const SyncCounts(pending: 0, conflicted: 0));
+
+  @override
+  Stream<List<ConflictedRecordRef>> watchConflictedRecords() =>
+      Stream.value(const []);
+
+  @override
+  Stream<List<PendingRecordRef>> watchPendingRecords() =>
+      Stream.value(const []);
+
+  @override
+  Stream<List<ldb.PriceSnapshot>> watchPriceSnapshots() =>
+      Stream.value(const []);
+
+  @override
   Future<void> setRecurringTemplateActive(String id, bool active) async {
     setActiveCalls.add((id, active));
   }

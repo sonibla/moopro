@@ -67,6 +67,14 @@ class _FakeDomainRepository extends DomainRepository {
   Stream<SyncCounts> watchSyncCounts() =>
       Stream.value(const SyncCounts(pending: 0, conflicted: 0));
 
+  @override
+  Stream<List<ConflictedRecordRef>> watchConflictedRecords() =>
+      Stream.value(const []);
+
+  @override
+  Stream<List<PendingRecordRef>> watchPendingRecords() =>
+      Stream.value(const []);
+
   String? defaultCurrencyAssetId;
 
   @override
