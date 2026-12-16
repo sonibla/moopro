@@ -97,65 +97,56 @@ void main() {
       },
     );
 
-    test(
-      'extracts an archive with thousands of small entries without a size-based '
-      'rejection',
-      () {
-        final bytes = _buildZip({
-          for (var i = 0; i < 2000; i++) 'file$i.txt': 'x',
-        });
+    test('extracts an archive with thousands of small entries without a size-based '
+        'rejection', () {
+      final bytes = _buildZip({
+        for (var i = 0; i < 2000; i++) 'file$i.txt': 'x',
+      });
 
-        final entries = extractZip(bytes);
+      final entries = extractZip(bytes);
 
-        expect(entries, hasLength(2000));
-      },
-    );
+      expect(entries, hasLength(2000));
+    });
 
-    group(
-      'AE-2-shaped archive (stored CRC-32 of 0, as real AES tools produce)',
-      () {
-        test(
-          'extracts successfully with the correct password despite the zero CRC',
-          () {
-            final bytes = _buildZeroCrcZip({
-              'statement.csv': '[{}]',
-            }, password: 'correct horse');
-
-            final entries = extractZip(bytes, password: 'correct horse');
-
-            expect(entries, hasLength(1));
-            expect(utf8.decode(entries.single.bytes), '[{}]');
-          },
-        );
-
-        test(
-          'still throws ZipWrongPasswordException for an actually wrong password',
-          () {
-            final bytes = _buildZeroCrcZip({
-              'statement.csv': '[{}]',
-            }, password: 'correct horse');
-
-            expect(
-              () => extractZip(bytes, password: 'wrong password'),
-              throwsA(isA<ZipWrongPasswordException>()),
-            );
-          },
-        );
-      },
-    );
-
-    group('real-world fixtures (built with independent, non-Dart tools)', () {
+    group('AE-2-shaped archive (stored CRC-32 of 0, as real AES tools produce)', () {
       test(
-        'legacy ZipCrypto zip (system `zip -P`) with the correct ASCII password',
+        'extracts successfully with the correct password despite the zero CRC',
         () {
-          final bytes = base64Decode(_legacyZipCryptoBase64);
+          final bytes = _buildZeroCrcZip({
+            'statement.csv': '[{}]',
+          }, password: 'correct horse');
 
           final entries = extractZip(bytes, password: 'correct horse');
 
           expect(entries, hasLength(1));
-          expect(utf8.decode(entries.single.bytes).trim(), '[{"a":1}]');
+          expect(utf8.decode(entries.single.bytes), '[{}]');
         },
       );
+
+      test(
+        'still throws ZipWrongPasswordException for an actually wrong password',
+        () {
+          final bytes = _buildZeroCrcZip({
+            'statement.csv': '[{}]',
+          }, password: 'correct horse');
+
+          expect(
+            () => extractZip(bytes, password: 'wrong password'),
+            throwsA(isA<ZipWrongPasswordException>()),
+          );
+        },
+      );
+    });
+
+    group('real-world fixtures (built with independent, non-Dart tools)', () {
+      test('legacy ZipCrypto zip (system `zip -P`) with the correct ASCII password', () {
+        final bytes = base64Decode(_legacyZipCryptoBase64);
+
+        final entries = extractZip(bytes, password: 'correct horse');
+
+        expect(entries, hasLength(1));
+        expect(utf8.decode(entries.single.bytes).trim(), '[{"a":1}]');
+      });
 
       test('legacy ZipCrypto zip rejects a wrong password', () {
         final bytes = base64Decode(_legacyZipCryptoBase64);
@@ -187,29 +178,23 @@ void main() {
         );
       });
 
-      test(
-        'a Unix-UID/GID-then-AES-extra-field zip extracts with the correct password',
-        () {
-          final bytes = base64Decode(_unixExtraFieldAheadOfAesBase64);
+      test('a Unix-UID/GID-then-AES-extra-field zip extracts with the correct password', () {
+        final bytes = base64Decode(_unixExtraFieldAheadOfAesBase64);
 
-          final entries = extractZip(bytes, password: 'pass');
+        final entries = extractZip(bytes, password: 'pass');
 
-          expect(entries, hasLength(1));
-          expect(utf8.decode(entries.single.bytes).trim(), 'hehe');
-        },
-      );
+        expect(entries, hasLength(1));
+        expect(utf8.decode(entries.single.bytes).trim(), 'hehe');
+      });
 
-      test(
-        'a Unix-UID/GID-then-AES-extra-field zip still rejects a wrong password',
-        () {
-          final bytes = base64Decode(_unixExtraFieldAheadOfAesBase64);
+      test('a Unix-UID/GID-then-AES-extra-field zip still rejects a wrong password', () {
+        final bytes = base64Decode(_unixExtraFieldAheadOfAesBase64);
 
-          expect(
-            () => extractZip(bytes, password: 'wrong'),
-            throwsA(isA<ZipWrongPasswordException>()),
-          );
-        },
-      );
+        expect(
+          () => extractZip(bytes, password: 'wrong'),
+          throwsA(isA<ZipWrongPasswordException>()),
+        );
+      });
     });
   });
 }

@@ -17,9 +17,9 @@ List<T> sameDaySafeOrder<T>(
   final remainingRequirements = <T, int>{};
   final waitingOn = <String, List<T>>{};
   for (final tx in dayTransactions) {
-    final constrained = requiredPairs(
-      tx,
-    ).toSet().intersection(providedPairsWithProvider);
+    final constrained = requiredPairs(tx)
+        .toSet()
+        .intersection(providedPairsWithProvider);
     remainingRequirements[tx] = constrained.length;
     for (final pair in constrained) {
       (waitingOn[pair] ??= []).add(tx);

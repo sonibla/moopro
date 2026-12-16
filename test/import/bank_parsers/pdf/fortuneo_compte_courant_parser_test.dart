@@ -4,6 +4,7 @@ import 'package:moopro/import/bank_parsers/pdf/fortuneo_compte_courant_parser.da
 import 'package:moopro/import/bank_parsers/statement_parser.dart';
 
 import 'pdf_fixture_helpers.dart';
+
 import 'package:moopro/domain/calendar_date.dart';
 
 final _example1Pages = pageLayoutsFromText([
@@ -269,88 +270,77 @@ void main() {
     ]);
   });
 
-  group(
-    'real sample 2 (column-position sign detection, from an anonymized real PDF)',
-    () {
-      late StatementParseResult result;
-      setUp(
-        () => result = parser.parse(
-          loadPdfLayoutFixture('fortuneo_compte_courant_real'),
-          sourceFileName: 'real2.pdf',
-        ),
+  group('real sample 2 (column-position sign detection, from an anonymized real PDF)', () {
+    late StatementParseResult result;
+    setUp(
+      () => result = parser.parse(
+        loadPdfLayoutFixture('fortuneo_compte_courant_real'),
+        sourceFileName: 'real2.pdf',
+      ),
+    );
+
+    test('reconciles opening/closing balance with no row errors', () {
+      expect(result.rowErrors, isEmpty);
+      expect(result.balanceInfo?.openingBalance, Decimal.parse('1414.75'));
+      expect(result.balanceInfo?.closingBalance, Decimal.parse('1574.18'));
+      final sum = result.transactionCandidates.fold(
+        Decimal.zero,
+        (s, c) => s + c.amount,
       );
+      expect(
+        result.balanceInfo!.closingBalance! -
+            result.balanceInfo!.openingBalance!,
+        sum,
+      );
+    });
 
-      test('reconciles opening/closing balance with no row errors', () {
-        expect(result.rowErrors, isEmpty);
-        expect(result.balanceInfo?.openingBalance, Decimal.parse('1414.75'));
-        expect(result.balanceInfo?.closingBalance, Decimal.parse('1574.18'));
-        final sum = result.transactionCandidates.fold(
-          Decimal.zero,
-          (s, c) => s + c.amount,
-        );
-        expect(
-          result.balanceInfo!.closingBalance! -
-              result.balanceInfo!.openingBalance!,
-          sum,
-        );
-      });
-
-      test(
-        'every bare "VIR M <name>" row (title present, no INST) resolves as a debit via '
+    test('every bare "VIR M <name>" row (title present, no INST) resolves as a debit via '
         'column position — the opposite of what the title-marker keyword rule alone would '
         'guess (title present -> not flipped -> credit, per the class doc comment\'s '
         '"confirmed fragile" note); only reconciling because column position is now the '
-        'primary sign source',
-        () {
-          final bareVirM = result.transactionCandidates
-              .where(
-                (c) =>
-                    c.description.startsWith('VIR M ') &&
-                    !c.description.contains('INST'),
-              )
-              .toList();
-          expect(bareVirM, hasLength(3));
-          for (final c in bareVirM) {
-            expect(c.amount < Decimal.zero, isTrue, reason: c.description);
-          }
-        },
-      );
+        'primary sign source', () {
+      final bareVirM = result.transactionCandidates
+          .where(
+            (c) =>
+                c.description.startsWith('VIR M ') &&
+                !c.description.contains('INST'),
+          )
+          .toList();
+      expect(bareVirM, hasLength(3));
+      for (final c in bareVirM) {
+        expect(c.amount < Decimal.zero, isTrue, reason: c.description);
+      }
+    });
 
-      test(
-        '"VIR INST" transfers resolve individually via column position, not as a block: '
+    test('"VIR INST" transfers resolve individually via column position, not as a block: '
         'incoming ones (from the linked PEA, or a titled echo) are credits, but the one '
         'untitled "VIR INST <name>" row is a debit — matching what the keyword rule\'s own '
-        'title-marker logic would also guess for that specific row',
-        () {
-          final virInst = result.transactionCandidates
-              .where((c) => c.description.startsWith('VIR INST'))
-              .toList();
-          expect(virInst, hasLength(7));
-          final credits = virInst.where((c) => c.amount > Decimal.zero);
-          final debits = virInst.where((c) => c.amount < Decimal.zero);
-          expect(credits, hasLength(6));
-          expect(debits, hasLength(1));
-          expect(debits.single.description, contains('VIR INST JOHN DOE'));
-        },
-      );
+        'title-marker logic would also guess for that specific row', () {
+      final virInst = result.transactionCandidates
+          .where((c) => c.description.startsWith('VIR INST'))
+          .toList();
+      expect(virInst, hasLength(7));
+      final credits = virInst.where((c) => c.amount > Decimal.zero);
+      final debits = virInst.where((c) => c.amount < Decimal.zero);
+      expect(credits, hasLength(6));
+      expect(debits, hasLength(1));
+      expect(debits.single.description, contains('VIR INST JOHN DOE'));
+    });
 
-      test(
-        'the EUR-restatement glitch (a card purchase in USD restating its EUR debit) still '
-        'resolves via column position, keeping only the real trailing amount',
-        () {
-          final github = result.transactionCandidates.firstWhere(
-            (c) => c.description.contains('GITHUB'),
-          );
-          expect(github.amount, Decimal.parse('-85.53'));
-        },
-      );
-    },
-  );
+    test(
+      'the EUR-restatement glitch (a card purchase in USD restating its EUR debit) still '
+      'resolves via column position, keeping only the real trailing amount',
+      () {
+        final github = result.transactionCandidates.firstWhere(
+          (c) => c.description.contains('GITHUB'),
+        );
+        expect(github.amount, Decimal.parse('-85.53'));
+      },
+    );
+  });
 
-  test(
-    'a description matching no known debit/credit rule defaults to expense and is flagged',
-    () {
-      const page = '''
+  test('a description matching no known debit/credit rule defaults to expense and is flagged', () {
+    const page = '''
 FORTUNEO
 COMPTE COURANT
 Relevé de Compte
@@ -360,23 +350,19 @@ ANCIEN SOLDE CRÉDITEUR AU 01 JANVIER 2024 100,00 €
 TOTAL DES OPÉRATIONS DU RELEVÉ 10,00 0,00
 NOUVEAU SOLDE CRÉDITEUR AU 31 JANVIER 2024 90,00 €
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([page]),
-        sourceFileName: 'odd.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([page]),
+      sourceFileName: 'odd.pdf',
+    );
 
-      expect(result.transactionCandidates, hasLength(1));
-      expect(
-        result.transactionCandidates.single.amount,
-        Decimal.parse('-10.00'),
-      );
-      expect(result.rowErrors, hasLength(1));
-      expect(
-        result.rowErrors.single.message,
-        contains('SOME UNRECOGNIZED LABEL'),
-      );
-    },
-  );
+    expect(result.transactionCandidates, hasLength(1));
+    expect(result.transactionCandidates.single.amount, Decimal.parse('-10.00'));
+    expect(result.rowErrors, hasLength(1));
+    expect(
+      result.rowErrors.single.message,
+      contains('SOME UNRECOGNIZED LABEL'),
+    );
+  });
 
   test('a "salaire" description is tagged as salary income', () {
     const page = '''
@@ -399,10 +385,8 @@ NOUVEAU SOLDE CRÉDITEUR AU 31 JANVIER 2024 2 100,00 €
     expect(result.transactionCandidates.single.tags, contains('salary'));
   });
 
-  test(
-    'mismatched stated totals produce a StatementRowError instead of a silently wrong sign',
-    () {
-      const page = '''
+  test('mismatched stated totals produce a StatementRowError instead of a silently wrong sign', () {
+    const page = '''
 FORTUNEO
 COMPTE COURANT
 Relevé de Compte
@@ -412,16 +396,15 @@ ANCIEN SOLDE CRÉDITEUR AU 01 JANVIER 2024 100,00 €
 TOTAL DES OPÉRATIONS DU RELEVÉ 999,00 0,00
 NOUVEAU SOLDE CRÉDITEUR AU 31 JANVIER 2024 90,00 €
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([page]),
-        sourceFileName: 'mismatch.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([page]),
+      sourceFileName: 'mismatch.pdf',
+    );
 
-      expect(result.transactionCandidates, hasLength(1));
-      expect(result.rowErrors, hasLength(1));
-      expect(result.rowErrors.single.message, contains('do not match'));
-    },
-  );
+    expect(result.transactionCandidates, hasLength(1));
+    expect(result.rowErrors, hasLength(1));
+    expect(result.rowErrors.single.message, contains('do not match'));
+  });
 
   test(
     'a row with no extractable amount is flagged instead of silently dropped',

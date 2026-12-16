@@ -180,8 +180,9 @@ class _BalanceChartSectionState extends ConsumerState<BalanceChartSection> {
       includeAsset: switch (filter) {
         null => (_) => true,
         SingleAssetFilter(:final assetId) => (id) => id == assetId,
-        AssetKindFilterSelection(:final kind) =>
-          (id) => assetsById[id]?.kind == kind.name,
+        AssetKindFilterSelection(:final kind) => (
+          id,
+        ) => assetsById[id]?.kind == kind.name,
       },
       rawUnitAssetId: filter is SingleAssetFilter ? filter.assetId : null,
       start: start.isAfter(today) ? today : start,

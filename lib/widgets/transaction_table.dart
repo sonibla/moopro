@@ -367,9 +367,8 @@ class TransactionTable extends StatelessWidget {
               width: _dateWidth,
               child: Text(
                 dateTimeFormatPrefs.formatCalendarDate(row.effectiveDate),
-                style: AppTheme.amountTextStyle(
-                  theme.textTheme.labelSmall,
-                ).copyWith(color: AppTheme.inkSoft(theme.brightness)),
+                style: AppTheme.amountTextStyle(theme.textTheme.labelSmall)
+                    .copyWith(color: AppTheme.inkSoft(theme.brightness)),
               ),
             ),
             SizedBox(
@@ -671,10 +670,8 @@ class _TypeBadge extends StatelessWidget {
             Flexible(
               child: Text(
                 TransactionKindStyle.labels[kind]!,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: color, fontWeight: FontWeight.w600),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

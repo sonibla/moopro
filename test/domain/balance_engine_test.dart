@@ -314,40 +314,37 @@ void main() {
     expect(emissions.length - countBefore, equals(4));
   });
 
-  test(
-    'an income row moves the holder AND budget legs, keeping their totals equal',
-    () async {
-      await insertTx(
-        id: 'tx1',
-        date: CalendarDate(2026, 1, 10),
-        kind: 'income',
-        outContainer: 'externalHolder',
-        inContainer: 'bank1',
-        budgetOutContainer: 'externalBudget',
-        budgetInContainer: 'budgetA',
-        quantity: '100',
-      );
-      await engine.onTransactionChanged(
-        oldLegs: null,
-        newLegs: legs(
-          out: 'externalHolder',
-          inn: 'bank1',
-          budgetOut: 'externalBudget',
-          budgetIn: 'budgetA',
-        ),
-        newDate: CalendarDate(2026, 1, 10),
-      );
+  test('an income row moves the holder AND budget legs, keeping their totals equal', () async {
+    await insertTx(
+      id: 'tx1',
+      date: CalendarDate(2026, 1, 10),
+      kind: 'income',
+      outContainer: 'externalHolder',
+      inContainer: 'bank1',
+      budgetOutContainer: 'externalBudget',
+      budgetInContainer: 'budgetA',
+      quantity: '100',
+    );
+    await engine.onTransactionChanged(
+      oldLegs: null,
+      newLegs: legs(
+        out: 'externalHolder',
+        inn: 'bank1',
+        budgetOut: 'externalBudget',
+        budgetIn: 'budgetA',
+      ),
+      newDate: CalendarDate(2026, 1, 10),
+    );
 
-      expect(
-        await engine.currentBalance('bank1', 'eur'),
-        equals(Decimal.parse('100')),
-      );
-      expect(
-        await engine.currentBalance('budgetA', 'eur'),
-        equals(Decimal.parse('100')),
-      );
-    },
-  );
+    expect(
+      await engine.currentBalance('bank1', 'eur'),
+      equals(Decimal.parse('100')),
+    );
+    expect(
+      await engine.currentBalance('budgetA', 'eur'),
+      equals(Decimal.parse('100')),
+    );
+  });
 
   test('rebuildAll picks up budget legs from an income/expense row', () async {
     await insertTx(

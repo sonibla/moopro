@@ -76,16 +76,14 @@ void main() {
   }
 
   group('mobile (<900px)', () {
-    testWidgets('the "more filters" container picker never offers the external '
+    testWidgets('the "more filters" holder picker never offers the external '
         'sentinels — only real user-created containers', (tester) async {
       await pump(tester);
 
       await tester.tap(find.byIcon(Icons.tune));
       await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.widgetWithText(DropdownButtonFormField<String?>, 'Container'),
-      );
+      await tester.tap(find.widgetWithText(InkWell, 'Select...').first);
       await tester.pumpAndSettle();
 
       expect(find.text('External'), findsNothing);
@@ -240,7 +238,8 @@ void main() {
       expect(find.byType(TextField), findsOneWidget);
       expect(find.text('All types'), findsOneWidget);
       expect(find.text('Any dates'), findsOneWidget);
-      expect(find.text('All budgets/holders'), findsOneWidget);
+      expect(find.text('All holders'), findsOneWidget);
+      expect(find.text('All budgets'), findsOneWidget);
       expect(find.text('All assets'), findsOneWidget);
       expect(find.byIcon(Icons.tune), findsNothing);
     });
@@ -259,19 +258,42 @@ void main() {
       expect(find.text('Expense'), findsOneWidget);
     });
 
-    testWidgets('the budget/holder pill offers a Budget/Holder choice that '
-        'opens the container picker', (tester) async {
+    testWidgets('the holder pill opens the holder-only container picker', (
+      tester,
+    ) async {
       await pumpWide(tester);
 
-      await tester.tap(find.text('All budgets/holders'));
-      await tester.pumpAndSettle();
-      expect(find.text('Holder…'), findsOneWidget);
-
-      await tester.tap(find.text('Holder…'));
+      await tester.tap(find.text('All holders'));
       await tester.pumpAndSettle();
 
       expect(find.text('Filter by holder'), findsOneWidget);
     });
+
+    testWidgets('the budget pill opens the budget-only container picker', (
+      tester,
+    ) async {
+      await pumpWide(tester);
+
+      await tester.tap(find.text('All budgets'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Filter by budget'), findsOneWidget);
+    });
+
+    testWidgets(
+      'the holder filter is independent of the budget filter — setting '
+      'one leaves the other pill at its "All" label',
+      (tester) async {
+        await pumpWide(
+          tester,
+          filter: const TransactionFilter(holderId: 'bank1'),
+        );
+
+        expect(find.text('Bank'), findsOneWidget);
+        expect(find.text('All holders'), findsNothing);
+        expect(find.text('All budgets'), findsOneWidget);
+      },
+    );
 
     testWidgets('the asset pill opens the asset picker', (tester) async {
       await pumpWide(tester);

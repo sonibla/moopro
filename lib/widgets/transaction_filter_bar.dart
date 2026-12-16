@@ -100,19 +100,32 @@ class _TransactionFilterBarState extends State<TransactionFilterBar> {
     }
   }
 
-  Future<void> _pickContainer(BuildContext context, ContainerType type) async {
+  Future<void> _pickHolder(BuildContext context) async {
     final result = await showContainerPicker(
       context: context,
-      type: type,
-      title: type == ContainerType.holder
-          ? 'Filter by holder'
-          : 'Filter by budget',
-      selectedId: widget.filter.containerId,
+      type: ContainerType.holder,
+      title: 'Filter by holder',
+      selectedId: widget.filter.holderId,
       allowNone: true,
     );
     if (result != null) {
       widget.onChanged(
-        widget.filter.copyWith(containerId: () => result.containerId),
+        widget.filter.copyWith(holderId: () => result.containerId),
+      );
+    }
+  }
+
+  Future<void> _pickBudget(BuildContext context) async {
+    final result = await showContainerPicker(
+      context: context,
+      type: ContainerType.budget,
+      title: 'Filter by budget',
+      selectedId: widget.filter.budgetId,
+      allowNone: true,
+    );
+    if (result != null) {
+      widget.onChanged(
+        widget.filter.copyWith(budgetId: () => result.containerId),
       );
     }
   }
@@ -164,9 +177,13 @@ class _TransactionFilterBarState extends State<TransactionFilterBar> {
   Widget _desktopBar(BuildContext context) {
     final sortedContainers = _realContainers(widget.containers).toList()
       ..sort((a, b) => a.name.compareTo(b.name));
-    final selectedContainer = _containerById(
+    final selectedHolder = _containerById(
       sortedContainers,
-      widget.filter.containerId,
+      widget.filter.holderId,
+    );
+    final selectedBudget = _containerById(
+      sortedContainers,
+      widget.filter.budgetId,
     );
     final selectedAsset = _assetById(widget.assets, widget.filter.assetId);
 
@@ -188,7 +205,9 @@ class _TransactionFilterBarState extends State<TransactionFilterBar> {
         const SizedBox(width: 8),
         _dateRangeFilterPill(context),
         const SizedBox(width: 8),
-        _containerFilterPill(context, selectedContainer),
+        _holderFilterPill(context, selectedHolder),
+        const SizedBox(width: 8),
+        _budgetFilterPill(context, selectedBudget),
         const SizedBox(width: 8),
         _assetFilterPill(context, selectedAsset),
         if (widget.tagCounts.isNotEmpty || widget.filter.tags.isNotEmpty) ...[
@@ -306,34 +325,31 @@ class _TransactionFilterBarState extends State<TransactionFilterBar> {
     );
   }
 
-  Widget _containerFilterPill(BuildContext context, ldb.Container? selected) {
-    final label = selected?.name ?? 'All budgets/holders';
-    return MenuAnchor(
-      menuChildren: [
-        MenuItemButton(
-          leadingIcon: const ContainerTypeSwatch(type: ContainerType.budget),
-          onPressed: () => _pickContainer(context, ContainerType.budget),
-          child: const Text('Budget…'),
-        ),
-        MenuItemButton(
-          leadingIcon: const ContainerTypeSwatch(type: ContainerType.holder),
-          onPressed: () => _pickContainer(context, ContainerType.holder),
-          child: const Text('Holder…'),
-        ),
-      ],
-      builder: (context, controller, _) => _pill(
+  Widget _holderFilterPill(BuildContext context, ldb.Container? selected) =>
+      _pill(
         context: context,
-        label: label,
+        label: selected?.name ?? 'All holders',
         icon: selected?.icon,
-        onTap: () => controller.isOpen ? controller.close() : controller.open(),
+        onTap: () => _pickHolder(context),
         onClear: selected == null
             ? null
             : () => widget.onChanged(
-                widget.filter.copyWith(containerId: () => null),
+                widget.filter.copyWith(holderId: () => null),
               ),
-      ),
-    );
-  }
+      );
+
+  Widget _budgetFilterPill(BuildContext context, ldb.Container? selected) =>
+      _pill(
+        context: context,
+        label: selected?.name ?? 'All budgets',
+        icon: selected?.icon,
+        onTap: () => _pickBudget(context),
+        onClear: selected == null
+            ? null
+            : () => widget.onChanged(
+                widget.filter.copyWith(budgetId: () => null),
+              ),
+      );
 
   Widget _assetFilterPill(BuildContext context, ldb.Asset? selected) {
     final label = selected == null
@@ -439,7 +455,8 @@ class _TransactionFilterBarState extends State<TransactionFilterBar> {
 
     final sheetActiveCount =
         (widget.filter.kinds.isEmpty ? 0 : 1) +
-        (widget.filter.containerId == null ? 0 : 1) +
+        (widget.filter.holderId == null ? 0 : 1) +
+        (widget.filter.budgetId == null ? 0 : 1) +
         (widget.filter.assetId == null ? 0 : 1) +
         (widget.filter.dateScope == DateScope.all ? 0 : 1) +
         (widget.filter.tags.isEmpty ? 0 : 1);
@@ -487,7 +504,8 @@ class _MoreFiltersSheet extends StatefulWidget {
 
 class _MoreFiltersSheetState extends State<_MoreFiltersSheet> {
   late Set<TransactionKind> _kinds = {...widget.filter.kinds};
-  late String? _containerId = widget.filter.containerId;
+  late String? _holderId = widget.filter.holderId;
+  late String? _budgetId = widget.filter.budgetId;
   late String? _assetId = widget.filter.assetId;
   late DateScope _dateScope = widget.filter.dateScope;
   late DateTimeRange? _dateRange = widget.filter.dateRange;
@@ -503,8 +521,6 @@ class _MoreFiltersSheetState extends State<_MoreFiltersSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final sortedContainers = _realContainers(widget.containers).toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -541,18 +557,24 @@ class _MoreFiltersSheetState extends State<_MoreFiltersSheet> {
                 ],
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<String?>(
-                initialValue: _containerId,
-                decoration: const InputDecoration(labelText: 'Container'),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Any')),
-                  for (final c in sortedContainers)
-                    DropdownMenuItem(
-                      value: c.id,
-                      child: ContainerName(c.name, icon: c.icon),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _containerId = v),
+              ContainerPickerField(
+                label: 'Holder',
+                type: ContainerType.holder,
+                value: _holderId,
+                onChanged: (v) => setState(() => _holderId = v),
+                allowNone: true,
+                noneLabel: 'Any',
+                required: false,
+              ),
+              const SizedBox(height: 16),
+              ContainerPickerField(
+                label: 'Budget',
+                type: ContainerType.budget,
+                value: _budgetId,
+                onChanged: (v) => setState(() => _budgetId = v),
+                allowNone: true,
+                noneLabel: 'Any',
+                required: false,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String?>(
@@ -670,7 +692,8 @@ class _MoreFiltersSheetState extends State<_MoreFiltersSheet> {
                     onPressed: () => Navigator.of(context).pop(
                       TransactionFilter(
                         kinds: _kinds,
-                        containerId: _containerId,
+                        holderId: _holderId,
+                        budgetId: _budgetId,
                         assetId: _assetId,
                         tags: _tags,
                         dateScope: _dateScope,

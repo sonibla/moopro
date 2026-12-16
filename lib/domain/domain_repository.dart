@@ -92,23 +92,62 @@ class DomainRepository {
     }
     return _serialized(() async {
       final result = await syncEngine.sync();
+      final recordTypes = <String, String>{};
       for (final conflict in result.conflicts) {
         final row = await (syncDb.select(
           syncDb.localVaultRecords,
         )..where((t) => t.id.equals(conflict.id))).getSingleOrNull();
         if (row == null) continue;
+        recordTypes[conflict.id] = row.type;
         final current = await _currentDomainValue(row.type, conflict.id);
         if (current != null) {
           _conflictLocalSnapshots[conflict.id] = current;
         }
       }
       await applyPulledRecords(result.appliedRecords);
-      if (result.conflicts.isNotEmpty) {
-        onSyncConflict?.call(result.conflicts);
+
+      final surfacedConflicts = <VaultRecordConflict>[];
+      for (final conflict in result.conflicts) {
+        final local = _conflictLocalSnapshots[conflict.id];
+        final type = recordTypes[conflict.id];
+        final server = type == null
+            ? null
+            : await _currentDomainValue(type, conflict.id);
+        if (local != null && server != null && _sameContent(local, server)) {
+          await syncEngine.acknowledgeConflict(conflict.id);
+          _conflictLocalSnapshots.remove(conflict.id);
+        } else {
+          surfacedConflicts.add(conflict);
+        }
       }
-      return result;
+
+      if (surfacedConflicts.isNotEmpty) {
+        onSyncConflict?.call(surfacedConflicts);
+      }
+      return PullResult(
+        recordsApplied: result.recordsApplied,
+        rollbackWarnings: result.rollbackWarnings,
+        appliedRecords: result.appliedRecords,
+        conflicts: surfacedConflicts,
+      );
     });
   }
+
+  bool _sameContent(Object local, Object server) {
+    final localJson = _toJsonOf(local);
+    final serverJson = _toJsonOf(server);
+    if (localJson == null || serverJson == null) return false;
+    return jsonEncode(localJson) == jsonEncode(serverJson);
+  }
+
+  Map<String, dynamic>? _toJsonOf(Object value) => switch (value) {
+    Asset a => a.toJson(),
+    MoneyContainer c => c.toJson(),
+    MoneyTransaction t => t.toJson(),
+    PriceSnapshot p => p.toJson(),
+    Setting s => s.toJson(),
+    _ => null,
+  };
 
   final Map<String, Object> _conflictLocalSnapshots = {};
 
@@ -960,9 +999,8 @@ class DomainRepository {
           if (!removeSet.contains(t) && !next.contains(t)) next.add(t);
         }
         if (next.length == tx.tags.length &&
-            [
-              for (var i = 0; i < next.length; i++) next[i] == tx.tags[i],
-            ].every((same) => same)) {
+            [for (var i = 0; i < next.length; i++) next[i] == tx.tags[i]]
+                .every((same) => same)) {
           continue;
         }
         writes.add(

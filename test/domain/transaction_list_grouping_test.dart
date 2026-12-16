@@ -90,9 +90,9 @@ void main() {
         _tx(id: 'b', effectiveDate: CalendarDate(2026, 1, 20)),
         _tx(id: 'c', effectiveDate: CalendarDate(2026, 1, 20)),
       ];
-      final headers = buildTransactionListItems(
-        _input(rows: rows),
-      ).whereType<DateHeaderItem>().toList();
+      final headers = buildTransactionListItems(_input(rows: rows))
+          .whereType<DateHeaderItem>()
+          .toList();
       expect(headers[0].rowIds.toSet(), equals({'b', 'c'}));
       expect(headers[1].rowIds, equals(['a']));
     });
@@ -178,9 +178,9 @@ void main() {
           postedAt: DateTime.utc(2026, 1, 20, 11),
         ),
       ];
-      final rowItems = buildTransactionListItems(
-        _input(rows: rows),
-      ).whereType<TransactionRowItem>().toList();
+      final rowItems = buildTransactionListItems(_input(rows: rows))
+          .whereType<TransactionRowItem>()
+          .toList();
       final byId = {for (final r in rowItems) r.id: r};
 
       expect(byId['a']!.reorderClusterSize, equals(2));
@@ -206,9 +206,10 @@ void main() {
           manualOrderRank: 2,
         ),
       ];
-      final ids = buildTransactionListItems(
-        _input(rows: rows),
-      ).whereType<TransactionRowItem>().map((r) => r.id).toList();
+      final ids = buildTransactionListItems(_input(rows: rows))
+          .whereType<TransactionRowItem>()
+          .map((r) => r.id)
+          .toList();
       expect(ids, equals(['b', 'a']));
     });
 
@@ -229,9 +230,10 @@ void main() {
           postedAt: DateTime.utc(2026, 1, 20, 23),
         ),
       ];
-      final ids = buildTransactionListItems(
-        _input(rows: rows),
-      ).whereType<TransactionRowItem>().map((r) => r.id).toList();
+      final ids = buildTransactionListItems(_input(rows: rows))
+          .whereType<TransactionRowItem>()
+          .map((r) => r.id)
+          .toList();
       expect(ids, equals(['ranked', 'unranked']));
     });
 
@@ -291,9 +293,9 @@ void main() {
 
     test('carries the raw row through for screens to open for edit/copy', () {
       final rows = [_tx(id: 'a', effectiveDate: CalendarDate(2026, 1, 20))];
-      final rowItem = buildTransactionListItems(
-        _input(rows: rows),
-      ).whereType<TransactionRowItem>().single;
+      final rowItem = buildTransactionListItems(_input(rows: rows))
+          .whereType<TransactionRowItem>()
+          .single;
       expect(rowItem.row.id, equals('a'));
     });
 
@@ -315,9 +317,9 @@ void main() {
         manualOrderRank: 0,
         deleted: false,
       );
-      final rowItem = buildTransactionListItems(
-        _input(rows: [row]),
-      ).whereType<TransactionRowItem>().single;
+      final rowItem = buildTransactionListItems(_input(rows: [row]))
+          .whereType<TransactionRowItem>()
+          .single;
 
       expect(rowItem.displayQuantity.toString(), equals('500'));
       expect(rowItem.displayAsset.symbol, equals('EUR'));
@@ -335,9 +337,9 @@ void main() {
         legOutAssetId: 'eur',
         legInAssetId: 'unknown-asset',
       );
-      final rowItem = buildTransactionListItems(
-        _input(rows: [row]),
-      ).whereType<TransactionRowItem>().single;
+      final rowItem = buildTransactionListItems(_input(rows: [row]))
+          .whereType<TransactionRowItem>()
+          .single;
 
       expect(rowItem.tradeQuantityIn, isNull);
       expect(rowItem.tradeAssetIn, isNull);
@@ -351,9 +353,9 @@ void main() {
         kind: TransactionKind.holderTransfer,
         effectiveDate: CalendarDate(2026, 1, 20),
       );
-      final rowItem = buildTransactionListItems(
-        _input(rows: [row]),
-      ).whereType<TransactionRowItem>().single;
+      final rowItem = buildTransactionListItems(_input(rows: [row]))
+          .whereType<TransactionRowItem>()
+          .single;
 
       expect(rowItem.tradeQuantityIn, isNull);
       expect(rowItem.tradeAssetIn, isNull);
@@ -477,30 +479,27 @@ void main() {
       expect(groupsOf(items).single.kind, TransactionKind.holderTransfer);
     });
 
-    test(
-      'a source that is another group\'s destination nests beneath it, without double-counting',
-      () {
-        final items = build([
-          bt('a', 'inc', 'housing', quantity: '100'),
-          bt('b', 'inc', 'invest', quantity: '50'),
-          bt('c', 'housing', 'rent', quantity: '60'),
-          bt('d', 'housing', 'utils', quantity: '40'),
-        ]);
-        final roots = groupsOf(items);
-        expect(roots, hasLength(1));
-        final root = roots.single;
-        expect(root.sourceContainerId, 'inc');
-        expect(root.total, equals(Decimal.parse('150')));
-        expect(root.leafIds.toSet(), equals({'a', 'b', 'c', 'd'}));
-        final nested = root.children.whereType<TransactionGroupItem>().single;
-        expect(nested.sourceContainerId, 'housing');
-        expect(nested.total, equals(Decimal.parse('100')));
-        final idxFunding = root.children.indexWhere(
-          (c) => c is TransactionRowItem && c.id == 'a',
-        );
-        expect(root.children[idxFunding + 1], same(nested));
-      },
-    );
+    test('a source that is another group\'s destination nests beneath it, without double-counting', () {
+      final items = build([
+        bt('a', 'inc', 'housing', quantity: '100'),
+        bt('b', 'inc', 'invest', quantity: '50'),
+        bt('c', 'housing', 'rent', quantity: '60'),
+        bt('d', 'housing', 'utils', quantity: '40'),
+      ]);
+      final roots = groupsOf(items);
+      expect(roots, hasLength(1));
+      final root = roots.single;
+      expect(root.sourceContainerId, 'inc');
+      expect(root.total, equals(Decimal.parse('150')));
+      expect(root.leafIds.toSet(), equals({'a', 'b', 'c', 'd'}));
+      final nested = root.children.whereType<TransactionGroupItem>().single;
+      expect(nested.sourceContainerId, 'housing');
+      expect(nested.total, equals(Decimal.parse('100')));
+      final idxFunding = root.children.indexWhere(
+        (c) => c is TransactionRowItem && c.id == 'a',
+      );
+      expect(root.children[idxFunding + 1], same(nested));
+    });
 
     test('a nested group shares no id with its parent even when it holds '
         'the smallest leaf', () {
@@ -561,17 +560,14 @@ void main() {
       expect(g.leafIds.toSet(), equals({'a', 'c'}));
     });
 
-    test(
-      'group selectionState is tri-state over its leaves; day header still lists every leaf',
-      () {
-        final items = build([bt('a', 'inc', 'h'), bt('b', 'inc', 's')]);
-        final g = items[1] as TransactionGroupItem;
-        expect(g.selectionState({}), isFalse);
-        expect(g.selectionState({'a'}), isNull);
-        expect(g.selectionState({'a', 'b'}), isTrue);
-        expect((items[0] as DateHeaderItem).rowIds.toSet(), equals({'a', 'b'}));
-      },
-    );
+    test('group selectionState is tri-state over its leaves; day header still lists every leaf', () {
+      final items = build([bt('a', 'inc', 'h'), bt('b', 'inc', 's')]);
+      final g = items[1] as TransactionGroupItem;
+      expect(g.selectionState({}), isFalse);
+      expect(g.selectionState({'a'}), isNull);
+      expect(g.selectionState({'a', 'b'}), isTrue);
+      expect((items[0] as DateHeaderItem).rowIds.toSet(), equals({'a', 'b'}));
+    });
   });
 
   group('Now marker', () {
@@ -655,26 +651,23 @@ void main() {
       expect(future.whereType<NowMarkerItem>(), isEmpty);
     });
 
-    test(
-      'is not part of any date header\'s row ids, and indexOfNowMarker finds it',
-      () {
-        final items = buildTransactionListItems(
-          _input(
-            rows: [
-              _tx(id: 'a', effectiveDate: CalendarDate(2026, 1, 21)),
-              _tx(id: 'b', effectiveDate: CalendarDate(2026, 1, 20)),
-            ],
-          ),
-        );
-        final ids = items
-            .whereType<DateHeaderItem>()
-            .expand((h) => h.rowIds)
-            .toList();
-        expect(ids, ['a', 'b']);
-        expect(indexOfNowMarker(items), 2);
-        expect(indexOfNowMarker(const []), -1);
-      },
-    );
+    test('is not part of any date header\'s row ids, and indexOfNowMarker finds it', () {
+      final items = buildTransactionListItems(
+        _input(
+          rows: [
+            _tx(id: 'a', effectiveDate: CalendarDate(2026, 1, 21)),
+            _tx(id: 'b', effectiveDate: CalendarDate(2026, 1, 20)),
+          ],
+        ),
+      );
+      final ids = items
+          .whereType<DateHeaderItem>()
+          .expand((h) => h.rowIds)
+          .toList();
+      expect(ids, ['a', 'b']);
+      expect(indexOfNowMarker(items), 2);
+      expect(indexOfNowMarker(const []), -1);
+    });
 
     test('offsetOfItem sums the heights of the preceding items', () {
       final items = <TransactionListItem>[

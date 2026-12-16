@@ -35,7 +35,7 @@ class ConflictRecordSummaryTile extends StatelessWidget {
         ),
         child: Icon(display.icon, color: display.iconColor),
       ),
-      title: Text(display.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(display.title),
       subtitle: (detail.isEmpty && display.tags.isEmpty)
           ? null
           : Column(

@@ -81,12 +81,22 @@ void main() {
     deleted: false,
   );
 
+  const eur = ldb.Asset(
+    id: 'eur',
+    kind: 'fiat',
+    symbol: 'EUR',
+    name: 'Euro',
+    deleted: false,
+  );
+
   Widget harness({
     String? initialValue,
     ContainerType type = ContainerType.holder,
     bool allowNone = false,
     List<ldb.Transaction> transactions = const [],
     List<ldb.Container>? containersOverride,
+    List<ldb.Asset> assets = const [],
+    String? defaultCurrencyAssetId,
   }) {
     return ProviderScope(
       overrides: [
@@ -96,6 +106,17 @@ void main() {
         transactionsStreamProvider.overrideWith(
           (ref) => Stream.value(transactions),
         ),
+        assetsStreamProvider.overrideWith((ref) => Stream.value(assets)),
+        priceSnapshotsStreamProvider.overrideWith(
+          (ref) => Stream.value(const []),
+        ),
+        recurringTemplatesStreamProvider.overrideWith(
+          (ref) => Stream.value(const []),
+        ),
+        defaultCurrencyAssetIdProvider.overrideWith(
+          (ref) => defaultCurrencyAssetId,
+        ),
+        hideAmountsProvider.overrideWith((ref) => false),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -268,6 +289,45 @@ void main() {
       expect(find.text('Boursorama'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'shows each container\'s balance in the default currency, right-aligned',
+    (tester) async {
+      final txs = [
+        incomeTx('t1', holderId: 'h1', postedAt: DateTime(2026, 1, 1)),
+      ];
+      await tester.pumpWidget(
+        harness(
+          transactions: txs,
+          assets: [eur],
+          defaultCurrencyAssetId: 'eur',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select...'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1.00 EUR'), findsOneWidget);
+      expect(find.text('0.00 EUR'), findsNothing);
+    },
+  );
+
+  testWidgets('a container row\'s name is wrapped in a Tooltip', (
+    tester,
+  ) async {
+    await tester.pumpWidget(harness());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select...'));
+    await tester.pumpAndSettle();
+
+    final tooltip = tester.widget<Tooltip>(
+      find.ancestor(
+        of: find.text('Boursorama'),
+        matching: find.byType(Tooltip),
+      ),
+    );
+    expect(tooltip.message, 'Boursorama');
+  });
 
   testWidgets(
     'opens as a dialog instead of a bottom sheet above the 900px breakpoint',

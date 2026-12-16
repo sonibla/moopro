@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -167,6 +168,15 @@ class _FakeAuthApi extends AuthApi {
   Future<RegistrationStatusResponse> checkRegistrationStatus() async {
     return RegistrationStatusResponse(enabled: registrationStatusEnabled);
   }
+
+  DioException? getCurrentUserError;
+
+  @override
+  Future<UserApiResponse> getCurrentUser() async {
+    final error = getCurrentUserError;
+    if (error != null) throw error;
+    return loginResponseUser;
+  }
 }
 
 class _FakeDomainRepositoryForAttach extends DomainRepository {
@@ -317,30 +327,27 @@ void main() {
       return container;
     }
 
-    test(
-      'startup with a single offline vault shows the picker; selecting it lands '
-      'on AuthOfflineNeedsUnlock',
-      () async {
-        final container = await buildContainer(
-          vaultSession: _FakeVaultSessionManager(),
-          seedOfflineVault: true,
-        );
-        container.read(authControllerProvider);
-        await Future<void>.delayed(Duration.zero);
-        await Future<void>.delayed(Duration.zero);
+    test('startup with a single offline vault shows the picker; selecting it lands '
+        'on AuthOfflineNeedsUnlock', () async {
+      final container = await buildContainer(
+        vaultSession: _FakeVaultSessionManager(),
+        seedOfflineVault: true,
+      );
+      container.read(authControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
 
-        final picker = container.read(authControllerProvider);
-        expect(picker, isA<AuthNeedsVaultSelection>());
-        await container
-            .read(authControllerProvider.notifier)
-            .selectVault((picker as AuthNeedsVaultSelection).vaults.single);
+      final picker = container.read(authControllerProvider);
+      expect(picker, isA<AuthNeedsVaultSelection>());
+      await container
+          .read(authControllerProvider.notifier)
+          .selectVault((picker as AuthNeedsVaultSelection).vaults.single);
 
-        expect(
-          container.read(authControllerProvider),
-          isA<AuthOfflineNeedsUnlock>(),
-        );
-      },
-    );
+      expect(
+        container.read(authControllerProvider),
+        isA<AuthOfflineNeedsUnlock>(),
+      );
+    });
 
     test('startup without a local offline vault stays AuthLoggedOut', () async {
       final container = await buildContainer(
@@ -368,10 +375,9 @@ void main() {
         await container
             .read(authControllerProvider.notifier)
             .selectVault(
-              (container.read(authControllerProvider)
-                      as AuthNeedsVaultSelection)
-                  .vaults
-                  .single,
+              (container.read(
+                authControllerProvider,
+              ) as AuthNeedsVaultSelection).vaults.single,
             );
 
         expect(container.read(authControllerProvider), isA<AuthOfflineReady>());
@@ -442,30 +448,27 @@ void main() {
       expect(container.read(authControllerProvider), isA<AuthOfflineReady>());
     });
 
-    test(
-      'unlockOffline with the wrong password stays AuthOfflineNeedsUnlock and rethrows',
-      () async {
-        final vaultSession = _FakeVaultSessionManager(failOfflineUnlock: true);
-        final container = await buildContainer(
-          vaultSession: vaultSession,
-          seedOfflineVault: true,
-        );
-        container.read(authControllerProvider);
-        await Future<void>.delayed(Duration.zero);
-        await Future<void>.delayed(Duration.zero);
-        final controller = container.read(authControllerProvider.notifier);
+    test('unlockOffline with the wrong password stays AuthOfflineNeedsUnlock and rethrows', () async {
+      final vaultSession = _FakeVaultSessionManager(failOfflineUnlock: true);
+      final container = await buildContainer(
+        vaultSession: vaultSession,
+        seedOfflineVault: true,
+      );
+      container.read(authControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      final controller = container.read(authControllerProvider.notifier);
 
-        await expectLater(
-          () => controller.unlockOffline(password: 'wrong'),
-          throwsA(isA<InvalidMasterPasswordException>()),
-        );
+      await expectLater(
+        () => controller.unlockOffline(password: 'wrong'),
+        throwsA(isA<InvalidMasterPasswordException>()),
+      );
 
-        expect(
-          container.read(authControllerProvider),
-          isA<AuthOfflineNeedsUnlock>(),
-        );
-      },
-    );
+      expect(
+        container.read(authControllerProvider),
+        isA<AuthOfflineNeedsUnlock>(),
+      );
+    });
 
     test(
       'unlockOffline with the right password lands on AuthOfflineReady',
@@ -575,9 +578,9 @@ void main() {
       await container
           .read(authControllerProvider.notifier)
           .selectVault(
-            (container.read(authControllerProvider) as AuthNeedsVaultSelection)
-                .vaults
-                .single,
+            (container.read(
+              authControllerProvider,
+            ) as AuthNeedsVaultSelection).vaults.single,
           );
       final controller = container.read(authControllerProvider.notifier);
       await controller.unlockOffline(password: 'correct');
@@ -613,9 +616,9 @@ void main() {
       await container
           .read(authControllerProvider.notifier)
           .selectVault(
-            (container.read(authControllerProvider) as AuthNeedsVaultSelection)
-                .vaults
-                .single,
+            (container.read(
+              authControllerProvider,
+            ) as AuthNeedsVaultSelection).vaults.single,
           );
       final controller = container.read(authControllerProvider.notifier);
       await controller.unlockOffline(password: 'correct');
@@ -676,9 +679,9 @@ void main() {
       await container
           .read(authControllerProvider.notifier)
           .selectVault(
-            (container.read(authControllerProvider) as AuthNeedsVaultSelection)
-                .vaults
-                .single,
+            (container.read(
+              authControllerProvider,
+            ) as AuthNeedsVaultSelection).vaults.single,
           );
       final controller = container.read(authControllerProvider.notifier);
       await controller.unlockOffline(password: 'correct');
@@ -785,10 +788,9 @@ void main() {
         await container
             .read(authControllerProvider.notifier)
             .selectVault(
-              (container.read(authControllerProvider)
-                      as AuthNeedsVaultSelection)
-                  .vaults
-                  .single,
+              (container.read(
+                authControllerProvider,
+              ) as AuthNeedsVaultSelection).vaults.single,
             );
         final controller = container.read(authControllerProvider.notifier);
         await controller.unlockOffline(password: 'correct');
@@ -853,9 +855,8 @@ void main() {
       await controller.unlockOffline(password: 'correct');
 
       expect(
-        (await registry.get(
-          vault.id,
-        ))!.lastOpenedAt.isAfter(vault.lastOpenedAt),
+        (await registry.get(vault.id))!.lastOpenedAt
+            .isAfter(vault.lastOpenedAt),
         isTrue,
       );
     });
@@ -1081,6 +1082,92 @@ void main() {
     );
   });
 
+  group('AuthController._restoreSession (via selectVault)', () {
+    Future<ProviderContainer> buildContainer({
+      required _FakeAuthApi authApi,
+    }) async {
+      final registry = _testRegistry(
+        VaultRegistryDatabase(NativeDatabase.memory()),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          vaultRegistryProvider.overrideWithValue(registry),
+          vaultSessionManagerProvider.overrideWithValue(
+            _FakeVaultSessionManager(),
+          ),
+          authApiProvider.overrideWithValue(authApi),
+          authControllerProvider.overrideWith(
+            (ref) => AuthController(
+              ref,
+              crossTabSessionChanges: const Stream<void>.empty(),
+              hasStoredSessionOverride: () async => false,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    Future<VaultRegistryEntry> connectedVault(
+      ProviderContainer container,
+    ) async {
+      final vault = await container
+          .read(vaultRegistryProvider)
+          .resolveOnlineVault(email: _testUser.email, label: 'Vault');
+      final tokenStore = container.read(apiClientProvider).tokenStore;
+      tokenStore.useAccount(_testUser.email);
+      await tokenStore.saveTokens(
+        accessToken: 'fake-access',
+        refreshToken: 'fake-refresh',
+      );
+      return vault;
+    }
+
+    test('a 401 from the server surfaces as an expired-session message, not '
+        'the raw exception', () async {
+      final authApi = _FakeAuthApi()
+        ..getCurrentUserError = DioException(
+          requestOptions: RequestOptions(path: '/users/me'),
+          response: Response(
+            requestOptions: RequestOptions(path: '/users/me'),
+            statusCode: 401,
+          ),
+        );
+      final container = await buildContainer(authApi: authApi);
+      final vault = await connectedVault(container);
+
+      await container.read(authControllerProvider.notifier).selectVault(vault);
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthLoggedOut>());
+      expect(
+        (state as AuthLoggedOut).error,
+        'Your session has expired. Please log in again.',
+      );
+    });
+
+    test('an unreachable server surfaces as a connectivity message, not the '
+        'raw exception', () async {
+      final authApi = _FakeAuthApi()
+        ..getCurrentUserError = DioException(
+          requestOptions: RequestOptions(path: '/users/me'),
+          type: DioExceptionType.connectionError,
+        );
+      final container = await buildContainer(authApi: authApi);
+      final vault = await connectedVault(container);
+
+      await container.read(authControllerProvider.notifier).selectVault(vault);
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthLoggedOut>());
+      expect(
+        (state as AuthLoggedOut).error,
+        'Could not reach the server. Please check your connection and try again.',
+      );
+    });
+  });
+
   group('AuthController.checkRegistrationStatus', () {
     Future<ProviderContainer> buildContainer({
       required _FakeAuthApi authApi,
@@ -1170,9 +1257,9 @@ void main() {
       await container
           .read(authControllerProvider.notifier)
           .selectVault(
-            (container.read(authControllerProvider) as AuthNeedsVaultSelection)
-                .vaults
-                .single,
+            (container.read(
+              authControllerProvider,
+            ) as AuthNeedsVaultSelection).vaults.single,
           );
       final controller = container.read(authControllerProvider.notifier);
       final vaultIdBeforeAttach = container.read(activeVaultProvider)!.id;
@@ -1193,36 +1280,33 @@ void main() {
       expect(active.email, 'new@example.com');
     });
 
-    test(
-      'against an account that already has a vault throws and stays AuthOfflineReady',
-      () async {
-        final vaultSession = _FakeVaultSessionManager();
-        final authApi = _FakeAuthApi()..loginResponseUser = _existingVaultUser;
-        final domainRepository = _FakeDomainRepositoryForAttach();
-        final container = await buildContainer(
-          vaultSession: vaultSession,
-          authApi: authApi,
-          domainRepository: domainRepository,
-        );
-        container.read(authControllerProvider);
-        await Future<void>.delayed(Duration.zero);
-        await Future<void>.delayed(Duration.zero);
-        final controller = container.read(authControllerProvider.notifier);
-        await controller.unlockOffline(password: 'correct');
+    test('against an account that already has a vault throws and stays AuthOfflineReady', () async {
+      final vaultSession = _FakeVaultSessionManager();
+      final authApi = _FakeAuthApi()..loginResponseUser = _existingVaultUser;
+      final domainRepository = _FakeDomainRepositoryForAttach();
+      final container = await buildContainer(
+        vaultSession: vaultSession,
+        authApi: authApi,
+        domainRepository: domainRepository,
+      );
+      container.read(authControllerProvider);
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      final controller = container.read(authControllerProvider.notifier);
+      await controller.unlockOffline(password: 'correct');
 
-        await expectLater(
-          () => controller.attachOfflineVaultToAccount(
-            email: 'existing@example.com',
-            password: 'whatever',
-          ),
-          throwsA(isA<AccountAlreadyHasVaultException>()),
-        );
+      await expectLater(
+        () => controller.attachOfflineVaultToAccount(
+          email: 'existing@example.com',
+          password: 'whatever',
+        ),
+        throwsA(isA<AccountAlreadyHasVaultException>()),
+      );
 
-        expect(container.read(authControllerProvider), isA<AuthOfflineReady>());
-        expect(vaultSession.rewrapCalled, isFalse);
-        expect(domainRepository.syncCalled, isFalse);
-        expect(vaultSession.clearLocalOfflineVaultCalled, isFalse);
-      },
-    );
+      expect(container.read(authControllerProvider), isA<AuthOfflineReady>());
+      expect(vaultSession.rewrapCalled, isFalse);
+      expect(domainRepository.syncCalled, isFalse);
+      expect(vaultSession.clearLocalOfflineVaultCalled, isFalse);
+    });
   });
 }

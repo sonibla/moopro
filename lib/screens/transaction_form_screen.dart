@@ -1022,9 +1022,8 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(_postedAt),
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(alwaysUse24HourFormat: use24HourTime),
+        data: MediaQuery.of(context)
+            .copyWith(alwaysUse24HourFormat: use24HourTime),
         child: child!,
       ),
     );

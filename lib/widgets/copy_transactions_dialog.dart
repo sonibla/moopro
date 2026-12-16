@@ -58,9 +58,9 @@ class _CopyTransactionsDialogState
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.of(
-            context,
-          ).pop((effectiveDate: _date, postedAt: _postedAt)),
+          onPressed: () =>
+              Navigator.of(context)
+                  .pop((effectiveDate: _date, postedAt: _postedAt)),
           child: const Text('Copy'),
         ),
       ],
@@ -91,9 +91,8 @@ class _CopyTransactionsDialogState
       context: context,
       initialTime: TimeOfDay.fromDateTime(_postedAt),
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(alwaysUse24HourFormat: use24HourTime),
+        data: MediaQuery.of(context)
+            .copyWith(alwaysUse24HourFormat: use24HourTime),
         child: child!,
       ),
     );

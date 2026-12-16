@@ -134,8 +134,7 @@ class _PasswordChangeScreenState extends ConsumerState<PasswordChangeScreen> {
       });
     } catch (_) {
       setState(
-        () => _error =
-            'Failed to change password. Check your current password and try again.',
+        () => _error = 'Failed to change password. Check your current password and try again.',
       );
     } finally {
       setState(() => _isSubmitting = false);

@@ -157,9 +157,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           leading: const Icon(Icons.backup_outlined),
           title: const Text('Backup & Restore'),
           subtitle: const Text('Export or restore an encrypted backup file'),
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const BackupScreen())),
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const BackupScreen())),
         ),
         ListTile(
           leading: const Icon(Icons.description_outlined),

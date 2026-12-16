@@ -59,36 +59,7 @@ class _SyncConflictComparisonDialogState
               );
             }
             final comparison = snapshot.data!;
-            return SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'This was changed elsewhere before your edit could be '
-                    'saved. Choose which version to keep, or close this and '
-                    'decide later.',
-                  ),
-                  const SizedBox(height: 16),
-                  if (comparison.local != null)
-                    _VersionCard(title: 'Your edit', value: comparison.local)
-                  else
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        "Your previous edit isn't available anymore. You "
-                        'can only keep the server version.',
-                        style: TextStyle(fontStyle: FontStyle.italic),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  _VersionCard(
-                    title: 'Current server version',
-                    value: comparison.server,
-                  ),
-                ],
-              ),
-            );
+            return _ConflictComparisonBody(comparison: comparison);
           },
         ),
       ),
@@ -123,11 +94,10 @@ class _SyncConflictComparisonDialogState
   }
 }
 
-class _VersionCard extends ConsumerWidget {
-  final String title;
-  final Object? value;
+class _ConflictComparisonBody extends ConsumerWidget {
+  final ConflictComparison comparison;
 
-  const _VersionCard({required this.title, required this.value});
+  const _ConflictComparisonBody({required this.comparison});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -138,16 +108,80 @@ class _VersionCard extends ConsumerWidget {
     final assets = (ref.watch(assetsStreamProvider).value ?? const [])
         .map(assetFromCacheRow)
         .toList();
-    final display = describeConflictRecord(
+    final lookups = ConflictLookups(
+      containers: containers,
+      assets: assets,
+      settingLabels: settingDisplayLabels,
+    );
+    final dateTimeFormatPrefs = ref.watch(dateTimeFormatPrefsProvider);
+    ConflictRecordDisplay describe(Object? value) => describeConflictRecord(
       value,
-      lookups: ConflictLookups(
-        containers: containers,
-        assets: assets,
-        settingLabels: settingDisplayLabels,
-      ),
-      dateTimeFormatPrefs: ref.watch(dateTimeFormatPrefsProvider),
+      lookups: lookups,
+      dateTimeFormatPrefs: dateTimeFormatPrefs,
       brightness: theme.brightness,
     );
+
+    final serverDisplay = describe(comparison.server);
+    final localDisplay = comparison.local == null
+        ? null
+        : describe(comparison.local);
+    final diffs = localDisplay == null
+        ? const <ConflictFieldDiff>[]
+        : diffConflictFields(localDisplay, serverDisplay);
+
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'This was changed elsewhere before your edit could be '
+            'saved. Choose which version to keep, or close this and '
+            'decide later.',
+          ),
+          const SizedBox(height: 16),
+          if (localDisplay != null) ...[
+            Text('What changed', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            if (diffs.isEmpty)
+              const Text(
+                'These are identical — nothing to compare.',
+                style: TextStyle(fontStyle: FontStyle.italic),
+              )
+            else
+              for (final diff in diffs)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text('${diff.label}:  ${diff.from}  →  ${diff.to}'),
+                ),
+            const SizedBox(height: 16),
+            _VersionCard(title: 'Your edit', display: localDisplay),
+          ] else
+            const Padding(
+              padding: EdgeInsets.only(bottom: 4),
+              child: Text(
+                "Your previous edit isn't available anymore. You "
+                'can only keep the server version.',
+                style: TextStyle(fontStyle: FontStyle.italic),
+              ),
+            ),
+          const SizedBox(height: 12),
+          _VersionCard(title: 'Current server version', display: serverDisplay),
+        ],
+      ),
+    );
+  }
+}
+
+class _VersionCard extends StatelessWidget {
+  final String title;
+  final ConflictRecordDisplay display;
+
+  const _VersionCard({required this.title, required this.display});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(

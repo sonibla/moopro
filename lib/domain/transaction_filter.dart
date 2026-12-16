@@ -36,7 +36,11 @@ enum DateRangePreset {
 
 class TransactionFilter {
   final Set<TransactionKind> kinds;
-  final String? containerId;
+
+  final String? holderId;
+
+  final String? budgetId;
+
   final String? assetId;
   final DateScope dateScope;
 
@@ -48,7 +52,8 @@ class TransactionFilter {
 
   const TransactionFilter({
     this.kinds = const {},
-    this.containerId,
+    this.holderId,
+    this.budgetId,
     this.assetId,
     this.dateScope = DateScope.all,
     this.dateRange,
@@ -58,7 +63,8 @@ class TransactionFilter {
 
   bool get isEmpty =>
       kinds.isEmpty &&
-      containerId == null &&
+      holderId == null &&
+      budgetId == null &&
       assetId == null &&
       dateScope == DateScope.all &&
       tags.isEmpty &&
@@ -66,7 +72,8 @@ class TransactionFilter {
 
   int get activeCount =>
       (kinds.isEmpty ? 0 : 1) +
-      (containerId == null ? 0 : 1) +
+      (holderId == null ? 0 : 1) +
+      (budgetId == null ? 0 : 1) +
       (assetId == null ? 0 : 1) +
       (dateScope == DateScope.all ? 0 : 1) +
       (tags.isEmpty ? 0 : 1) +
@@ -74,7 +81,8 @@ class TransactionFilter {
 
   TransactionFilter copyWith({
     Set<TransactionKind>? kinds,
-    String? Function()? containerId,
+    String? Function()? holderId,
+    String? Function()? budgetId,
     String? Function()? assetId,
     DateScope? dateScope,
     DateTimeRange? Function()? dateRange,
@@ -82,7 +90,8 @@ class TransactionFilter {
     String? Function()? searchQuery,
   }) => TransactionFilter(
     kinds: kinds ?? this.kinds,
-    containerId: containerId != null ? containerId() : this.containerId,
+    holderId: holderId != null ? holderId() : this.holderId,
+    budgetId: budgetId != null ? budgetId() : this.budgetId,
     assetId: assetId != null ? assetId() : this.assetId,
     dateScope: dateScope ?? this.dateScope,
     dateRange: dateRange != null ? dateRange() : this.dateRange,
@@ -93,7 +102,8 @@ class TransactionFilter {
   TransactionFilter withDateScope(DateScope scope, [DateTimeRange? range]) =>
       TransactionFilter(
         kinds: kinds,
-        containerId: containerId,
+        holderId: holderId,
+        budgetId: budgetId,
         assetId: assetId,
         dateScope: scope,
         dateRange: scope == DateScope.custom ? range : null,
@@ -104,11 +114,12 @@ class TransactionFilter {
   static const empty = TransactionFilter();
 }
 
-bool _rowTouchesContainer(ldb.Transaction row, String containerId) =>
-    row.legOutContainerId == containerId ||
-    row.legInContainerId == containerId ||
-    row.budgetLegOutContainerId == containerId ||
-    row.budgetLegInContainerId == containerId;
+bool _rowTouchesHolder(ldb.Transaction row, String holderId) =>
+    row.legOutContainerId == holderId || row.legInContainerId == holderId;
+
+bool _rowTouchesBudget(ldb.Transaction row, String budgetId) =>
+    row.budgetLegOutContainerId == budgetId ||
+    row.budgetLegInContainerId == budgetId;
 
 bool _rowTouchesAsset(ldb.Transaction row, String assetId) =>
     row.legOutAssetId == assetId ||
@@ -234,8 +245,10 @@ List<ldb.Transaction> applyTransactionFilter(
         !filter.kinds.contains(TransactionKind.fromJson(row.kind))) {
       return false;
     }
-    if (filter.containerId != null &&
-        !_rowTouchesContainer(row, filter.containerId!)) {
+    if (filter.holderId != null && !_rowTouchesHolder(row, filter.holderId!)) {
+      return false;
+    }
+    if (filter.budgetId != null && !_rowTouchesBudget(row, filter.budgetId!)) {
       return false;
     }
     if (filter.assetId != null && !_rowTouchesAsset(row, filter.assetId!)) {

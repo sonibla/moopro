@@ -195,27 +195,24 @@ void main() {
       );
     });
 
-    test(
-      'a demo-key notice with no rate-limit phrasing is not flagged',
-      () async {
-        final client = _buildClient((options) async {
-          return _jsonResponse(
-            '{"Information": "The **demo** API key is for demo purposes only."}',
-          );
-        });
-
-        expect(
-          () => client.fetchEquityQuote(apiKey: 'demo', symbol: 'IBM'),
-          throwsA(
-            isA<AlphaVantageException>().having(
-              (e) => e.rateLimited,
-              'rateLimited',
-              isFalse,
-            ),
-          ),
+    test('a demo-key notice with no rate-limit phrasing is not flagged', () async {
+      final client = _buildClient((options) async {
+        return _jsonResponse(
+          '{"Information": "The **demo** API key is for demo purposes only."}',
         );
-      },
-    );
+      });
+
+      expect(
+        () => client.fetchEquityQuote(apiKey: 'demo', symbol: 'IBM'),
+        throwsA(
+          isA<AlphaVantageException>().having(
+            (e) => e.rateLimited,
+            'rateLimited',
+            isFalse,
+          ),
+        ),
+      );
+    });
 
     test('a network failure wraps into an AlphaVantageException', () async {
       final client = _buildClient((options) async {

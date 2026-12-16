@@ -148,8 +148,10 @@ final domainRepositoryProvider = Provider<DomainRepository>((ref) {
     vaultSession: ref.watch(vaultSessionManagerProvider),
     canSync: () => ref.read(authControllerProvider) is! AuthOfflineReady,
     onSyncConflict: (conflicts) =>
-        ref.read(syncConflictMessageProvider.notifier).state =
-            VaultConflictException(conflicts).toString(),
+        ref
+            .read(syncConflictMessageProvider.notifier)
+            .state = VaultConflictException(conflicts)
+            .toString(),
   );
 });
 

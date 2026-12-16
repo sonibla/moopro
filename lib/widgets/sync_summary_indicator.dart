@@ -79,9 +79,8 @@ class SyncSummaryIndicator extends ConsumerWidget {
     final color = display.color(theme);
 
     return InkWell(
-      onTap: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => const SyncStatusScreen())),
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const SyncStatusScreen())),
       borderRadius: BorderRadius.circular(8),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

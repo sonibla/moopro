@@ -93,20 +93,17 @@ void main() {
     });
   });
 
-  test(
-    'convertOfflineVaultToOnline keeps the same id/dbName but changes kind/email',
-    () async {
-      final vault = await registry.createOfflineVault(label: 'Was offline');
+  test('convertOfflineVaultToOnline keeps the same id/dbName but changes kind/email', () async {
+    final vault = await registry.createOfflineVault(label: 'Was offline');
 
-      final converted = await registry.convertOfflineVaultToOnline(
-        id: vault.id,
-        email: 'now-online@example.com',
-      );
+    final converted = await registry.convertOfflineVaultToOnline(
+      id: vault.id,
+      email: 'now-online@example.com',
+    );
 
-      expect(converted.id, vault.id);
-      expect(converted.dbName, vault.dbName);
-      expect(converted.kind, VaultKind.online);
-      expect(converted.email, 'now-online@example.com');
-    },
-  );
+    expect(converted.id, vault.id);
+    expect(converted.dbName, vault.dbName);
+    expect(converted.kind, VaultKind.online);
+    expect(converted.email, 'now-online@example.com');
+  });
 }

@@ -93,9 +93,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     ref.listen<String?>(syncConflictMessageProvider, (previous, next) {
       if (next != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(next)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(next)));
         ref.read(syncConflictMessageProvider.notifier).state = null;
       }
     });

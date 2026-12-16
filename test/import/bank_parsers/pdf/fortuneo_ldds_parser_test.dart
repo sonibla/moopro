@@ -4,6 +4,7 @@ import 'package:moopro/import/bank_parsers/pdf/fortuneo_ldds_parser.dart';
 import 'package:moopro/import/bank_parsers/statement_parser.dart';
 
 import 'pdf_fixture_helpers.dart';
+
 import 'package:moopro/domain/calendar_date.dart';
 
 final _example2Pages = pageLayoutsFromText([
@@ -124,109 +125,101 @@ void main() {
     );
   });
 
-  test(
-    'example 2: interest is always income, and the sole outgoing transfer is resolved by '
-    'matching a subset of transfer amounts to the stated debit total — even though the '
-    'description text alone can\'t tell it apart from an incoming one (both print "VIR M '
-    'DOE JOHN"-style holder names) and a competing 8-transfer combination would sum to the '
-    'exact same total',
-    () {
-      final result = parser.parse(
-        _example2Pages,
-        sourceFileName: 'example2.pdf',
-      );
+  test('example 2: interest is always income, and the sole outgoing transfer is resolved by '
+      'matching a subset of transfer amounts to the stated debit total — even though the '
+      'description text alone can\'t tell it apart from an incoming one (both print "VIR M '
+      'DOE JOHN"-style holder names) and a competing 8-transfer combination would sum to the '
+      'exact same total', () {
+    final result = parser.parse(_example2Pages, sourceFileName: 'example2.pdf');
 
-      expect(result.rowErrors, isEmpty);
-      expect(result.balanceInfo?.openingBalance, Decimal.parse('8299.06'));
-      expect(result.balanceInfo?.closingBalance, Decimal.parse('9231.40'));
+    expect(result.rowErrors, isEmpty);
+    expect(result.balanceInfo?.openingBalance, Decimal.parse('8299.06'));
+    expect(result.balanceInfo?.closingBalance, Decimal.parse('9231.40'));
 
-      const selfTransfer = ['likely-self-transfer'];
-      _expectCandidates(result.transactionCandidates, [
-        _Expected(
-          DateTime(2025, 1, 4),
-          DateTime(2025, 1, 16),
-          '700.94',
-          'VIR Virement avec Fortuneo LDDS',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 1, 8),
-          DateTime(2025, 1, 16),
-          '1000.00',
-          'VIR Virement avec Fortuneo LDDS',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 1, 31),
-          DateTime(2025, 2, 1),
-          '1000.00',
-          'VIR',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 2, 6),
-          DateTime(2025, 2, 16),
-          '500.00',
-          'VIR',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 2, 15),
-          DateTime(2025, 2, 16),
-          '500.00',
-          'VIR',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 11, 25),
-          DateTime(2025, 11, 16),
-          '-11990.00',
-          'VIR M DOE JOHN',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 11, 28),
-          DateTime(2025, 12, 1),
-          '3000.00',
-          'VIR',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 12, 5),
-          DateTime(2025, 12, 16),
-          '990.00',
-          'VIR',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 12, 9),
-          DateTime(2025, 12, 16),
-          '1500.00',
-          'VIR',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 12, 31),
-          DateTime(2026, 1, 1),
-          '3500.00',
-          'VIR',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 12, 31),
-          DateTime(2026, 1, 1),
-          '231.40',
-          'INTERETS 2025',
-        ),
-      ]);
-    },
-  );
+    const selfTransfer = ['likely-self-transfer'];
+    _expectCandidates(result.transactionCandidates, [
+      _Expected(
+        DateTime(2025, 1, 4),
+        DateTime(2025, 1, 16),
+        '700.94',
+        'VIR Virement avec Fortuneo LDDS',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 1, 8),
+        DateTime(2025, 1, 16),
+        '1000.00',
+        'VIR Virement avec Fortuneo LDDS',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 1, 31),
+        DateTime(2025, 2, 1),
+        '1000.00',
+        'VIR',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 2, 6),
+        DateTime(2025, 2, 16),
+        '500.00',
+        'VIR',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 2, 15),
+        DateTime(2025, 2, 16),
+        '500.00',
+        'VIR',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 11, 25),
+        DateTime(2025, 11, 16),
+        '-11990.00',
+        'VIR M DOE JOHN',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 11, 28),
+        DateTime(2025, 12, 1),
+        '3000.00',
+        'VIR',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 12, 5),
+        DateTime(2025, 12, 16),
+        '990.00',
+        'VIR',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 12, 9),
+        DateTime(2025, 12, 16),
+        '1500.00',
+        'VIR',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 12, 31),
+        DateTime(2026, 1, 1),
+        '3500.00',
+        'VIR',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 12, 31),
+        DateTime(2026, 1, 1),
+        '231.40',
+        'INTERETS 2025',
+      ),
+    ]);
+  });
 
-  test(
-    'no combination of transfer amounts matches the stated debit total: defaults every '
-    'transfer to incoming and flags it instead of guessing',
-    () {
-      const page = '''
+  test('no combination of transfer amounts matches the stated debit total: defaults every '
+      'transfer to incoming and flags it instead of guessing', () {
+    const page = '''
 FORTUNEO
 Relevé LDDS
 Compte 123 45
@@ -236,28 +229,25 @@ ANCIEN SOLDE CRÉDITEUR AU 01 JANVIER 2024 1 000,00 €
 TOTAL DES OPÉRATIONS DU RELEVÉ 999,00 300,00
 NOUVEAU SOLDE CRÉDITEUR AU 31 JANVIER 2024 1 300,00 €
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([page]),
-        sourceFileName: 'nomatch.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([page]),
+      sourceFileName: 'nomatch.pdf',
+    );
 
-      expect(result.transactionCandidates, hasLength(2));
-      expect(
-        result.transactionCandidates.every((c) => c.amount > Decimal.zero),
-        isTrue,
-      );
-      expect(
-        result.rowErrors.any((e) => e.message.contains('no combination')),
-        isTrue,
-      );
-    },
-  );
+    expect(result.transactionCandidates, hasLength(2));
+    expect(
+      result.transactionCandidates.every((c) => c.amount > Decimal.zero),
+      isTrue,
+    );
+    expect(
+      result.rowErrors.any((e) => e.message.contains('no combination')),
+      isTrue,
+    );
+  });
 
-  test(
-    'no stated totals at all: defaults every transfer to incoming and flags it instead of '
-    'guessing',
-    () {
-      const page = '''
+  test('no stated totals at all: defaults every transfer to incoming and flags it instead of '
+      'guessing', () {
+    const page = '''
 FORTUNEO
 Relevé LDDS
 Compte 123 45
@@ -265,22 +255,18 @@ ANCIEN SOLDE CRÉDITEUR AU 01 JANVIER 2024 1 000,00 €
 01/01 01/01/2024 VIR 100,00
 NOUVEAU SOLDE CRÉDITEUR AU 31 JANVIER 2024 1 100,00 €
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([page]),
-        sourceFileName: 'nototals.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([page]),
+      sourceFileName: 'nototals.pdf',
+    );
 
-      expect(result.transactionCandidates, hasLength(1));
-      expect(
-        result.transactionCandidates.single.amount,
-        Decimal.parse('100.00'),
-      );
-      expect(
-        result.rowErrors.any((e) => e.message.contains('does not state')),
-        isTrue,
-      );
-    },
-  );
+    expect(result.transactionCandidates, hasLength(1));
+    expect(result.transactionCandidates.single.amount, Decimal.parse('100.00'));
+    expect(
+      result.rowErrors.any((e) => e.message.contains('does not state')),
+      isTrue,
+    );
+  });
 
   test('an unrecognized operation type defaults to expense and is flagged', () {
     const page = '''

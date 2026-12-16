@@ -309,9 +309,8 @@ Decimal? _resolveClosingBalance({
 }) {
   if (raw == null) return null;
   final naive = parseAmountSpaceThousands(raw);
-  final strippedMatch = RegExp(
-    '^1[ \u00A0\u202F](\\d{1,3},\\d{2})\$',
-  ).firstMatch(raw);
+  final strippedMatch = RegExp('^1[ \u00A0\u202F](\\d{1,3},\\d{2})\$')
+      .firstMatch(raw);
   if (strippedMatch == null || opening == null) return naive;
   final stripped = parseAmountSpaceThousands(strippedMatch.group(1)!);
 

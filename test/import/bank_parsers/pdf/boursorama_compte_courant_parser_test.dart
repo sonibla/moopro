@@ -235,135 +235,118 @@ void main() {
     });
   });
 
-  group(
-    'rebranded "BoursoBank" sample with an ambiguous internal transfer (example 2)',
-    () {
-      late StatementParseResult result;
-      setUp(
-        () => result = parser.parse(_example2Pages, sourceFileName: 'cc2.pdf'),
+  group('rebranded "BoursoBank" sample with an ambiguous internal transfer (example 2)', () {
+    late StatementParseResult result;
+    setUp(
+      () => result = parser.parse(_example2Pages, sourceFileName: 'cc2.pdf'),
+    );
+
+    test('reconciles opening/closing balance with no unaccounted rows', () {
+      expect(result.balanceInfo?.openingBalance, Decimal.parse('2022.83'));
+      expect(result.balanceInfo?.closingBalance, Decimal.parse('1589.95'));
+      final sum = result.transactionCandidates.fold(
+        Decimal.zero,
+        (s, c) => s + c.amount,
       );
-
-      test('reconciles opening/closing balance with no unaccounted rows', () {
-        expect(result.balanceInfo?.openingBalance, Decimal.parse('2022.83'));
-        expect(result.balanceInfo?.closingBalance, Decimal.parse('1589.95'));
-        final sum = result.transactionCandidates.fold(
-          Decimal.zero,
-          (s, c) => s + c.amount,
-        );
-        expect(
-          result.balanceInfo!.closingBalance! -
-              result.balanceInfo!.openingBalance!,
-          sum,
-        );
-      });
-
-      test(
-        'resolves "VIR Virement depuis BoursoBank" as an outgoing transfer via reconciliation',
-        () {
-          expect(result.rowErrors, isEmpty);
-          final internal = result.transactionCandidates.firstWhere(
-            (c) => c.description.contains('Virement depuis BoursoBank'),
-          );
-          expect(internal.amount, Decimal.parse('-500.00'));
-          expect(internal.tags, contains('likely-self-transfer'));
-        },
+      expect(
+        result.balanceInfo!.closingBalance! -
+            result.balanceInfo!.openingBalance!,
+        sum,
       );
+    });
 
-      test(
-        'LemonWay credits are not tagged as a self-transfer (no holder name match)',
-        () {
-          final lemonway = result.transactionCandidates
-              .where((c) => c.description.contains('LEMONWAY'))
-              .toList();
-          expect(lemonway, hasLength(2));
-          for (final c in lemonway) {
-            expect(c.amount > Decimal.zero, isTrue);
-            expect(c.tags, isNot(contains('likely-self-transfer')));
-          }
-        },
+    test('resolves "VIR Virement depuis BoursoBank" as an outgoing transfer via reconciliation', () {
+      expect(result.rowErrors, isEmpty);
+      final internal = result.transactionCandidates.firstWhere(
+        (c) => c.description.contains('Virement depuis BoursoBank'),
       );
+      expect(internal.amount, Decimal.parse('-500.00'));
+      expect(internal.tags, contains('likely-self-transfer'));
+    });
 
-      test('direct debits are always negative', () {
-        final debits = result.transactionCandidates.where(
-          (c) => c.description.startsWith('PRLV'),
-        );
-        expect(debits, hasLength(3));
-        for (final c in debits) {
-          expect(c.amount < Decimal.zero, isTrue);
-        }
-      });
-    },
-  );
+    test('LemonWay credits are not tagged as a self-transfer (no holder name match)', () {
+      final lemonway = result.transactionCandidates
+          .where((c) => c.description.contains('LEMONWAY'))
+          .toList();
+      expect(lemonway, hasLength(2));
+      for (final c in lemonway) {
+        expect(c.amount > Decimal.zero, isTrue);
+        expect(c.tags, isNot(contains('likely-self-transfer')));
+      }
+    });
 
-  group(
-    'real sample 2 (column-position sign detection, from an anonymized real PDF)',
-    () {
-      late StatementParseResult result;
-      setUp(
-        () => result = parser.parse(
-          loadPdfLayoutFixture('boursorama_compte_courant_real'),
-          sourceFileName: 'real2.pdf',
-        ),
+    test('direct debits are always negative', () {
+      final debits = result.transactionCandidates.where(
+        (c) => c.description.startsWith('PRLV'),
       );
+      expect(debits, hasLength(3));
+      for (final c in debits) {
+        expect(c.amount < Decimal.zero, isTrue);
+      }
+    });
+  });
 
-      test('reconciles opening/closing balance with no row errors', () {
-        expect(result.rowErrors, isEmpty);
-        expect(result.balanceInfo?.openingBalance, Decimal.parse('11622.07'));
-        expect(result.balanceInfo?.closingBalance, Decimal.parse('3005.20'));
-        final sum = result.transactionCandidates.fold(
-          Decimal.zero,
-          (s, c) => s + c.amount,
-        );
-        expect(
-          result.balanceInfo!.closingBalance! -
-              result.balanceInfo!.openingBalance!,
-          sum,
-        );
-      });
+  group('real sample 2 (column-position sign detection, from an anonymized real PDF)', () {
+    late StatementParseResult result;
+    setUp(
+      () => result = parser.parse(
+        loadPdfLayoutFixture('boursorama_compte_courant_real'),
+        sourceFileName: 'real2.pdf',
+      ),
+    );
 
-      test(
-        'every "VIR INST <name>" row (some with "Virement depuis BoursoBank" trailing as a '
+    test('reconciles opening/closing balance with no row errors', () {
+      expect(result.rowErrors, isEmpty);
+      expect(result.balanceInfo?.openingBalance, Decimal.parse('11622.07'));
+      expect(result.balanceInfo?.closingBalance, Decimal.parse('3005.20'));
+      final sum = result.transactionCandidates.fold(
+        Decimal.zero,
+        (s, c) => s + c.amount,
+      );
+      expect(
+        result.balanceInfo!.closingBalance! -
+            result.balanceInfo!.openingBalance!,
+        sum,
+      );
+    });
+
+    test('every "VIR INST <name>" row (some with "Virement depuis BoursoBank" trailing as a '
         'continuation line, some without) resolves as a debit via column position — the '
         'opposite of what the keyword-only default would guess (an unqualified "vir" row '
         'defaults to credit, and this description never matches _internalTransferPattern '
         'since "Virement depuis BoursoBank" is a continuation line rather than the '
         'description\'s own prefix, so the old code would never even have reached the '
         'balance-solver fallback for these rows at all — see the class doc comment\'s '
-        '"confirmed fragile" note)',
-        () {
-          final linked = result.transactionCandidates
-              .where((c) => c.description.startsWith('VIR INST'))
-              .toList();
-          expect(linked, hasLength(7));
-          for (final c in linked) {
-            expect(c.amount < Decimal.zero, isTrue, reason: c.description);
-            expect(c.tags, contains('likely-self-transfer'));
-          }
-        },
-      );
+        '"confirmed fragile" note)', () {
+      final linked = result.transactionCandidates
+          .where((c) => c.description.startsWith('VIR INST'))
+          .toList();
+      expect(linked, hasLength(7));
+      for (final c in linked) {
+        expect(c.amount < Decimal.zero, isTrue, reason: c.description);
+        expect(c.tags, contains('likely-self-transfer'));
+      }
+    });
 
-      test(
-        'direct debits (PRLV) are still correctly negative via column position',
-        () {
-          final debits = result.transactionCandidates.where(
-            (c) => c.description.startsWith('PRLV'),
-          );
-          expect(debits, hasLength(4));
-          for (final c in debits) {
-            expect(c.amount < Decimal.zero, isTrue);
-          }
-        },
-      );
-    },
-  );
+    test(
+      'direct debits (PRLV) are still correctly negative via column position',
+      () {
+        final debits = result.transactionCandidates.where(
+          (c) => c.description.startsWith('PRLV'),
+        );
+        expect(debits, hasLength(4));
+        for (final c in debits) {
+          expect(c.amount < Decimal.zero, isTrue);
+        }
+      },
+    );
+  });
 
   group('defensive fallbacks', () {
-    test(
-      'defaults an ambiguous internal transfer to incoming and flags an error when balance '
-      'reconciliation is unavailable',
-      () {
-        final pages = pageLayoutsFromText([
-          '''
+    test('defaults an ambiguous internal transfer to incoming and flags an error when balance '
+        'reconciliation is unavailable', () {
+      final pages = pageLayoutsFromText([
+        '''
 MOUVEMENTS EN EUR
 Extrait de votre compte en EUR
 Date
@@ -371,21 +354,18 @@ operation Libelle Valeur Debit Credit
 01/01/2023 PRLV SEPA TEST 01/01/2023 10,00
 02/01/2023 VIR Virement depuis BoursoBank 02/01/2023 20,00
 ''',
-        ]);
-        final result = parser.parse(pages, sourceFileName: 'synthetic.pdf');
-        expect(result.transactionCandidates, hasLength(2));
-        final internal = result.transactionCandidates.firstWhere(
-          (c) => c.amount.abs() == Decimal.parse('20.00'),
-        );
-        expect(internal.amount, Decimal.parse('20.00'));
-        expect(
-          result.rowErrors.any(
-            (e) => e.message.contains('Could not tell which'),
-          ),
-          isTrue,
-        );
-      },
-    );
+      ]);
+      final result = parser.parse(pages, sourceFileName: 'synthetic.pdf');
+      expect(result.transactionCandidates, hasLength(2));
+      final internal = result.transactionCandidates.firstWhere(
+        (c) => c.amount.abs() == Decimal.parse('20.00'),
+      );
+      expect(internal.amount, Decimal.parse('20.00'));
+      expect(
+        result.rowErrors.any((e) => e.message.contains('Could not tell which')),
+        isTrue,
+      );
+    });
 
     test('flags an unrecognized row type and defaults it to an expense', () {
       final pages = pageLayoutsFromText([

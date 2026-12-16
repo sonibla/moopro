@@ -4,6 +4,7 @@ import 'package:moopro/import/bank_parsers/pdf/credit_agricole_releve_compte_par
 import 'package:moopro/import/bank_parsers/statement_parser.dart';
 
 import 'pdf_fixture_helpers.dart';
+
 import 'package:moopro/domain/calendar_date.dart';
 
 final _example1Pages = pageLayoutsFromText([
@@ -511,203 +512,185 @@ void main() {
       );
     });
 
-    test(
-      'a "Virement <payee name>" row with no keyword indicating direction resolves as a debit '
-      'via column position — the keyword fallback\'s own default ("virement" not matching '
-      '"vers"/"web" -> credit) would have gotten this one wrong, and did until column '
-      'position was consulted for every row on this page instead of falling back to keyword '
-      'classification entirely (nothing preceded these rows\' own header occurrence before '
-      'the "nearest following" fallback was added)',
-      () {
-        final notaryPayment = result.transactionCandidates.firstWhere(
-          (c) => c.description.contains('Mahler'),
-        );
-        expect(notaryPayment.amount, Decimal.parse('-8151.70'));
-      },
-    );
+    test('a "Virement <payee name>" row with no keyword indicating direction resolves as a debit '
+        'via column position — the keyword fallback\'s own default ("virement" not matching '
+        '"vers"/"web" -> credit) would have gotten this one wrong, and did until column '
+        'position was consulted for every row on this page instead of falling back to keyword '
+        'classification entirely (nothing preceded these rows\' own header occurrence before '
+        'the "nearest following" fallback was added)', () {
+      final notaryPayment = result.transactionCandidates.firstWhere(
+        (c) => c.description.contains('Mahler'),
+      );
+      expect(notaryPayment.amount, Decimal.parse('-8151.70'));
+    });
 
-    test(
-      'a description starting with "Frais" (a fee) — a label with no dedicated keyword rule '
-      'at all — still resolves via column position, not the keyword fallback\'s default',
-      () {
-        final fees = result.transactionCandidates
-            .where((c) => c.description.contains('Frais'))
-            .toList();
-        expect(fees, hasLength(4));
-        for (final c in fees) {
-          expect(c.amount < Decimal.zero, isTrue, reason: c.description);
-        }
-      },
-    );
+    test('a description starting with "Frais" (a fee) — a label with no dedicated keyword rule '
+        'at all — still resolves via column position, not the keyword fallback\'s default', () {
+      final fees = result.transactionCandidates
+          .where((c) => c.description.contains('Frais'))
+          .toList();
+      expect(fees, hasLength(4));
+      for (final c in fees) {
+        expect(c.amount < Decimal.zero, isTrue, reason: c.description);
+      }
+    });
   });
 
-  test(
-    'example 1: checking account, Dec 2020 -> Jan 2021 (crosses a year boundary)',
-    () {
-      final result = parser.parse(
-        _example1Pages,
-        sourceFileName: 'example1.pdf',
-      );
+  test('example 1: checking account, Dec 2020 -> Jan 2021 (crosses a year boundary)', () {
+    final result = parser.parse(_example1Pages, sourceFileName: 'example1.pdf');
 
-      expect(result.rowErrors, isEmpty);
-      expect(result.balanceInfo?.openingBalance, Decimal.parse('527.63'));
-      expect(result.balanceInfo?.closingBalance, Decimal.parse('175.51'));
+    expect(result.rowErrors, isEmpty);
+    expect(result.balanceInfo?.openingBalance, Decimal.parse('527.63'));
+    expect(result.balanceInfo?.closingBalance, Decimal.parse('175.51'));
 
-      _expectCandidates(result.transactionCandidates, [
-        _Expected(
-          DateTime(2020, 12, 9),
-          DateTime(2020, 12, 9),
-          '0.89',
-          'Virement Shopmium Operation 39392350 20201207 Shopmium - Ref: £39392350',
-        ),
-        _Expected(
-          DateTime(2020, 12, 14),
-          DateTime(2020, 12, 14),
-          '-26.35',
-          'Carte Auchan B2C Drive Villeneuv 11/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 15),
-          DateTime(2020, 12, 15),
-          '-48.10',
-          'Carte Amazon Payments PAYLI24415 12/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 16),
-          DateTime(2020, 12, 16),
-          '-26.42',
-          'Carte Auchan B2C Drive Villeneuv 15/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 16),
-          DateTime(2020, 12, 16),
-          '-2.80',
-          'Carte Résidence Servi Savigny Su 15/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 16),
-          DateTime(2020, 12, 16),
-          '-1.50',
-          'Carte Résidence Servi Savigny Su 15/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 17),
-          DateTime(2020, 12, 17),
-          '-2.00',
-          'Carte Selecta Gare Est Le Bourge 16/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 17),
-          DateTime(2020, 12, 17),
-          '-12.30',
-          'Carte SNCF Cergy 16/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 21),
-          DateTime(2020, 12, 21),
-          '1.20',
-          'Virement Shopmium Operation 39714428 20201217Shopmium - Ref: £39714428',
-        ),
-        _Expected(
-          DateTime(2020, 12, 23),
-          DateTime(2020, 12, 23),
-          '3.30',
-          'Virement Shopmium Operation 39836785 20201221Shopmium - Ref: £39836785',
-        ),
-        _Expected(
-          DateTime(2020, 12, 23),
-          DateTime(2020, 12, 22),
-          '7.00',
-          'Avoir Carte Act*time to 22/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 23),
-          DateTime(2020, 12, 23),
-          '-7.98',
-          'Carte Cora Moulins Les Metz 22/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 23),
-          DateTime(2020, 12, 23),
-          '-25.00',
-          'Carte Remy Antoine Metz 22/12',
-        ),
-        _Expected(
-          DateTime(2020, 12, 26),
-          DateTime(2020, 12, 26),
-          '11.00',
-          'Virement De Maman',
-        ),
-        _Expected(
-          DateTime(2020, 12, 30),
-          DateTime(2020, 12, 30),
-          '800.00',
-          'Virement De Papa',
-        ),
-        _Expected(
-          DateTime(2021, 1, 2),
-          DateTime(2021, 1, 2),
-          '-700.00',
-          'Virement Web Papa',
-        ),
-        _Expected(
-          DateTime(2021, 1, 5),
-          DateTime(2021, 1, 5),
-          '1.32',
-          'Virement Shopmium Operation 40064117 20201231Shopmium - Ref: £40064117',
-        ),
-        _Expected(
-          DateTime(2021, 1, 5),
-          DateTime(2021, 1, 5),
-          '-28.52',
-          'Carte Auchan B2C Drive Villeneuv 04/01',
-        ),
-        _Expected(
-          DateTime(2021, 1, 5),
-          DateTime(2021, 1, 5),
-          '-271.36',
-          'Prlv Arpej LPAM003969221600-AR-00000063324-02-2019-00002064 FR05ZZZ386174 Core',
-        ),
-        _Expected(
-          DateTime(2021, 1, 6),
-          DateTime(2021, 1, 6),
-          '-24.50',
-          'Carte SNCF Internet Paris 10 05/01',
-        ),
-      ]);
-    },
-  );
+    _expectCandidates(result.transactionCandidates, [
+      _Expected(
+        DateTime(2020, 12, 9),
+        DateTime(2020, 12, 9),
+        '0.89',
+        'Virement Shopmium Operation 39392350 20201207 Shopmium - Ref: £39392350',
+      ),
+      _Expected(
+        DateTime(2020, 12, 14),
+        DateTime(2020, 12, 14),
+        '-26.35',
+        'Carte Auchan B2C Drive Villeneuv 11/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 15),
+        DateTime(2020, 12, 15),
+        '-48.10',
+        'Carte Amazon Payments PAYLI24415 12/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 16),
+        DateTime(2020, 12, 16),
+        '-26.42',
+        'Carte Auchan B2C Drive Villeneuv 15/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 16),
+        DateTime(2020, 12, 16),
+        '-2.80',
+        'Carte Résidence Servi Savigny Su 15/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 16),
+        DateTime(2020, 12, 16),
+        '-1.50',
+        'Carte Résidence Servi Savigny Su 15/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 17),
+        DateTime(2020, 12, 17),
+        '-2.00',
+        'Carte Selecta Gare Est Le Bourge 16/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 17),
+        DateTime(2020, 12, 17),
+        '-12.30',
+        'Carte SNCF Cergy 16/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 21),
+        DateTime(2020, 12, 21),
+        '1.20',
+        'Virement Shopmium Operation 39714428 20201217Shopmium - Ref: £39714428',
+      ),
+      _Expected(
+        DateTime(2020, 12, 23),
+        DateTime(2020, 12, 23),
+        '3.30',
+        'Virement Shopmium Operation 39836785 20201221Shopmium - Ref: £39836785',
+      ),
+      _Expected(
+        DateTime(2020, 12, 23),
+        DateTime(2020, 12, 22),
+        '7.00',
+        'Avoir Carte Act*time to 22/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 23),
+        DateTime(2020, 12, 23),
+        '-7.98',
+        'Carte Cora Moulins Les Metz 22/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 23),
+        DateTime(2020, 12, 23),
+        '-25.00',
+        'Carte Remy Antoine Metz 22/12',
+      ),
+      _Expected(
+        DateTime(2020, 12, 26),
+        DateTime(2020, 12, 26),
+        '11.00',
+        'Virement De Maman',
+      ),
+      _Expected(
+        DateTime(2020, 12, 30),
+        DateTime(2020, 12, 30),
+        '800.00',
+        'Virement De Papa',
+      ),
+      _Expected(
+        DateTime(2021, 1, 2),
+        DateTime(2021, 1, 2),
+        '-700.00',
+        'Virement Web Papa',
+      ),
+      _Expected(
+        DateTime(2021, 1, 5),
+        DateTime(2021, 1, 5),
+        '1.32',
+        'Virement Shopmium Operation 40064117 20201231Shopmium - Ref: £40064117',
+      ),
+      _Expected(
+        DateTime(2021, 1, 5),
+        DateTime(2021, 1, 5),
+        '-28.52',
+        'Carte Auchan B2C Drive Villeneuv 04/01',
+      ),
+      _Expected(
+        DateTime(2021, 1, 5),
+        DateTime(2021, 1, 5),
+        '-271.36',
+        'Prlv Arpej LPAM003969221600-AR-00000063324-02-2019-00002064 FR05ZZZ386174 Core',
+      ),
+      _Expected(
+        DateTime(2021, 1, 6),
+        DateTime(2021, 1, 6),
+        '-24.50',
+        'Carte SNCF Internet Paris 10 05/01',
+      ),
+    ]);
+  });
 
-  test(
-    'example 2: Livret A, self-transfer in and out (both "Virement De"/"Virement Web")',
-    () {
-      final result = parser.parse(
-        _example2Pages,
-        sourceFileName: 'example2.pdf',
-      );
+  test('example 2: Livret A, self-transfer in and out (both "Virement De"/"Virement Web")', () {
+    final result = parser.parse(_example2Pages, sourceFileName: 'example2.pdf');
 
-      expect(result.rowErrors, isEmpty);
-      expect(result.balanceInfo?.openingBalance, Decimal.parse('1950'));
-      expect(result.balanceInfo?.closingBalance, Decimal.parse('1950'));
+    expect(result.rowErrors, isEmpty);
+    expect(result.balanceInfo?.openingBalance, Decimal.parse('1950'));
+    expect(result.balanceInfo?.closingBalance, Decimal.parse('1950'));
 
-      _expectCandidates(result.transactionCandidates, [
-        _Expected(
-          DateTime(2025, 11, 20),
-          DateTime(2025, 12, 1),
-          '300.00',
-          'Virement De M. Doe John',
-          tags: const ['likely-self-transfer'],
-        ),
-        _Expected(
-          DateTime(2025, 11, 20),
-          DateTime(2025, 11, 16),
-          '-300.00',
-          'Virement Web M. Doe John',
-          tags: const ['likely-self-transfer'],
-        ),
-      ]);
-    },
-  );
+    _expectCandidates(result.transactionCandidates, [
+      _Expected(
+        DateTime(2025, 11, 20),
+        DateTime(2025, 12, 1),
+        '300.00',
+        'Virement De M. Doe John',
+        tags: const ['likely-self-transfer'],
+      ),
+      _Expected(
+        DateTime(2025, 11, 20),
+        DateTime(2025, 11, 16),
+        '-300.00',
+        'Virement Web M. Doe John',
+        tags: const ['likely-self-transfer'],
+      ),
+    ]);
+  });
 
   test('example 3: Livret A interest credits + one outgoing transfer', () {
     final result = parser.parse(_example3Pages, sourceFileName: 'example3.pdf');
@@ -745,203 +728,189 @@ void main() {
     ]);
   });
 
-  test(
-    'example 4: checking account, salary tag + multiple outgoing transfer variants',
-    () {
-      final result = parser.parse(
-        _example4Pages,
-        sourceFileName: 'example4.pdf',
-      );
+  test('example 4: checking account, salary tag + multiple outgoing transfer variants', () {
+    final result = parser.parse(_example4Pages, sourceFileName: 'example4.pdf');
 
-      expect(result.rowErrors, isEmpty);
-      expect(result.balanceInfo?.openingBalance, Decimal.parse('14265.15'));
-      expect(result.balanceInfo?.closingBalance, Decimal.parse('6160.71'));
+    expect(result.rowErrors, isEmpty);
+    expect(result.balanceInfo?.openingBalance, Decimal.parse('14265.15'));
+    expect(result.balanceInfo?.closingBalance, Decimal.parse('6160.71'));
 
-      const selfTransfer = ['likely-self-transfer'];
-      _expectCandidates(result.transactionCandidates, [
-        _Expected(
-          DateTime(2025, 8, 13),
-          DateTime(2025, 8, 13),
-          '-500.00',
-          'Virement Web John Doe M. Doe John',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 18),
-          DateTime(2025, 8, 18),
-          '-750.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 18),
-          DateTime(2025, 8, 18),
-          '-250.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 18),
-          DateTime(2025, 8, 18),
-          '-1500.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 18),
-          DateTime(2025, 8, 18),
-          '-500.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 20),
-          DateTime(2025, 8, 20),
-          '-1000.00',
-          'Virement Web John Doe M. Doe John',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 20),
-          DateTime(2025, 8, 20),
-          '-500.00',
-          'Virement Web John Doe M. Doe John',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 26),
-          DateTime(2025, 8, 26),
-          '4831.58',
-          'Virement Acme Corp S.a. CDWQAD3C22HNCQ94EE2HK4XGH5 7Salary 08/2025',
-          tags: const ['salary'],
-        ),
-        _Expected(
-          DateTime(2025, 8, 26),
-          DateTime(2025, 8, 26),
-          '-750.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 26),
-          DateTime(2025, 8, 26),
-          '-1500.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 26),
-          DateTime(2025, 8, 26),
-          '-250.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 26),
-          DateTime(2025, 8, 26),
-          '-500.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 8, 27),
-          DateTime(2025, 8, 27),
-          '-500.00',
-          'Virement Web John Doe M. Doe John',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 9, 2),
-          DateTime(2025, 9, 2),
-          '-1500.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 9, 2),
-          DateTime(2025, 9, 2),
-          '-1500.00',
-          'Virement Vir Inst vers John Doe',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 9, 2),
-          DateTime(2025, 9, 5),
-          '-26.97',
-          'Règlement Assu. Caae Prêt Habitat 09/25',
-        ),
-        _Expected(
-          DateTime(2025, 9, 3),
-          DateTime(2025, 9, 3),
-          '-27.10',
-          'Prlv 0214846 CRCAM De Lorraine Crédit Agricole AssuranceHabitation -echeance '
-              '09/2025Cotisation Du Contrat Pacifica1329964290700000000000000000000013127158907PCK '
-              'FR73ZZZ141674 Core',
-        ),
-        _Expected(
-          DateTime(2025, 9, 3),
-          DateTime(2025, 9, 3),
-          '-500.00',
-          'Virement Web John Doe M. Doe John',
-          tags: selfTransfer,
-        ),
-        _Expected(
-          DateTime(2025, 9, 5),
-          DateTime(2025, 9, 5),
-          '-12.00',
-          'Prlv Uem Uem gaz EC2808202523828UEM206125 FR40ZZZ002976 Core',
-        ),
-        _Expected(
-          DateTime(2025, 9, 5),
-          DateTime(2025, 9, 5),
-          '-27.00',
-          'Prlv Uem Uem electricite EC2808202523824UEM206125 FR40ZZZ002976 Core',
-        ),
-        _Expected(
-          DateTime(2025, 9, 5),
-          DateTime(2025, 9, 5),
-          '-86.00',
-          'Ech Prêt 86474303241 Echéance 05/09/25',
-        ),
-        _Expected(
-          DateTime(2025, 9, 5),
-          DateTime(2025, 9, 5),
-          '-756.95',
-          'Ech Prêt 86474303240 Echéance 05/09/25',
-        ),
-      ]);
-    },
-  );
+    const selfTransfer = ['likely-self-transfer'];
+    _expectCandidates(result.transactionCandidates, [
+      _Expected(
+        DateTime(2025, 8, 13),
+        DateTime(2025, 8, 13),
+        '-500.00',
+        'Virement Web John Doe M. Doe John',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 18),
+        DateTime(2025, 8, 18),
+        '-750.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 18),
+        DateTime(2025, 8, 18),
+        '-250.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 18),
+        DateTime(2025, 8, 18),
+        '-1500.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 18),
+        DateTime(2025, 8, 18),
+        '-500.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 20),
+        DateTime(2025, 8, 20),
+        '-1000.00',
+        'Virement Web John Doe M. Doe John',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 20),
+        DateTime(2025, 8, 20),
+        '-500.00',
+        'Virement Web John Doe M. Doe John',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 26),
+        DateTime(2025, 8, 26),
+        '4831.58',
+        'Virement Acme Corp S.a. CDWQAD3C22HNCQ94EE2HK4XGH5 7Salary 08/2025',
+        tags: const ['salary'],
+      ),
+      _Expected(
+        DateTime(2025, 8, 26),
+        DateTime(2025, 8, 26),
+        '-750.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 26),
+        DateTime(2025, 8, 26),
+        '-1500.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 26),
+        DateTime(2025, 8, 26),
+        '-250.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 26),
+        DateTime(2025, 8, 26),
+        '-500.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 8, 27),
+        DateTime(2025, 8, 27),
+        '-500.00',
+        'Virement Web John Doe M. Doe John',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 9, 2),
+        DateTime(2025, 9, 2),
+        '-1500.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 9, 2),
+        DateTime(2025, 9, 2),
+        '-1500.00',
+        'Virement Vir Inst vers John Doe',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 9, 2),
+        DateTime(2025, 9, 5),
+        '-26.97',
+        'Règlement Assu. Caae Prêt Habitat 09/25',
+      ),
+      _Expected(
+        DateTime(2025, 9, 3),
+        DateTime(2025, 9, 3),
+        '-27.10',
+        'Prlv 0214846 CRCAM De Lorraine Crédit Agricole AssuranceHabitation -echeance '
+            '09/2025Cotisation Du Contrat Pacifica1329964290700000000000000000000013127158907PCK '
+            'FR73ZZZ141674 Core',
+      ),
+      _Expected(
+        DateTime(2025, 9, 3),
+        DateTime(2025, 9, 3),
+        '-500.00',
+        'Virement Web John Doe M. Doe John',
+        tags: selfTransfer,
+      ),
+      _Expected(
+        DateTime(2025, 9, 5),
+        DateTime(2025, 9, 5),
+        '-12.00',
+        'Prlv Uem Uem gaz EC2808202523828UEM206125 FR40ZZZ002976 Core',
+      ),
+      _Expected(
+        DateTime(2025, 9, 5),
+        DateTime(2025, 9, 5),
+        '-27.00',
+        'Prlv Uem Uem electricite EC2808202523824UEM206125 FR40ZZZ002976 Core',
+      ),
+      _Expected(
+        DateTime(2025, 9, 5),
+        DateTime(2025, 9, 5),
+        '-86.00',
+        'Ech Prêt 86474303241 Echéance 05/09/25',
+      ),
+      _Expected(
+        DateTime(2025, 9, 5),
+        DateTime(2025, 9, 5),
+        '-756.95',
+        'Ech Prêt 86474303240 Echéance 05/09/25',
+      ),
+    ]);
+  });
 
-  test(
-    'example 5: Livret A with only credit operations that period — "Total des opérations" '
-    'prints a single number instead of two, and must not be mistaken for a parse failure',
-    () {
-      final result = parser.parse(
-        _example5Pages,
-        sourceFileName: 'example5.pdf',
-      );
+  test('example 5: Livret A with only credit operations that period — "Total des opérations" '
+      'prints a single number instead of two, and must not be mistaken for a parse failure', () {
+    final result = parser.parse(_example5Pages, sourceFileName: 'example5.pdf');
 
-      expect(result.rowErrors, isEmpty);
-      expect(result.balanceInfo?.openingBalance, Decimal.parse('10.69'));
-      expect(result.balanceInfo?.closingBalance, Decimal.parse('10.73'));
+    expect(result.rowErrors, isEmpty);
+    expect(result.balanceInfo?.openingBalance, Decimal.parse('10.69'));
+    expect(result.balanceInfo?.closingBalance, Decimal.parse('10.73'));
 
-      _expectCandidates(result.transactionCandidates, [
-        _Expected(
-          DateTime(2020, 12, 31),
-          DateTime(2021, 1, 1),
-          '0.04',
-          "Intérêts De L'année Taux 0,500%",
-        ),
-      ]);
-    },
-  );
+    _expectCandidates(result.transactionCandidates, [
+      _Expected(
+        DateTime(2020, 12, 31),
+        DateTime(2021, 1, 1),
+        '0.04',
+        "Intérêts De L'année Taux 0,500%",
+      ),
+    ]);
+  });
 
-  test(
-    'a transaction row with no terminating amount produces a StatementRowError instead of '
-    'being silently dropped',
-    () {
-      const brokenPage = '''
+  test('a transaction row with no terminating amount produces a StatementRowError instead of '
+      'being silently dropped', () {
+    const brokenPage = '''
 CREDIT AGRICOLE
 DE LORRAINE
  RELEVE DE COMPTES EN EUROS N° 001
@@ -952,21 +921,18 @@ Ancien solde créditeur au 01.01.2024 100,00
 Total des opérations 0,00 0,00
 Nouveau solde créditeur au 31.01.2024 100,00
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([brokenPage]),
-        sourceFileName: 'broken.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([brokenPage]),
+      sourceFileName: 'broken.pdf',
+    );
 
-      expect(result.transactionCandidates, isEmpty);
-      expect(result.rowErrors, hasLength(1));
-      expect(result.rowErrors.single.message, contains('Carte Some Shop'));
-    },
-  );
+    expect(result.transactionCandidates, isEmpty);
+    expect(result.rowErrors, hasLength(1));
+    expect(result.rowErrors.single.message, contains('Carte Some Shop'));
+  });
 
-  test(
-    'a description matching no known debit/credit rule defaults to expense and is flagged',
-    () {
-      const oddPage = '''
+  test('a description matching no known debit/credit rule defaults to expense and is flagged', () {
+    const oddPage = '''
 CREDIT AGRICOLE
 DE LORRAINE
  RELEVE DE COMPTES EN EUROS N° 001
@@ -977,29 +943,23 @@ Ancien solde créditeur au 01.01.2024 100,00
 Total des opérations 10,00 0,00
 Nouveau solde créditeur au 31.01.2024 90,00
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([oddPage]),
-        sourceFileName: 'odd.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([oddPage]),
+      sourceFileName: 'odd.pdf',
+    );
 
-      expect(result.transactionCandidates, hasLength(1));
-      expect(
-        result.transactionCandidates.single.amount,
-        Decimal.parse('-10.00'),
-      );
-      expect(result.rowErrors, hasLength(1));
-      expect(
-        result.rowErrors.single.message,
-        contains('Some Unrecognized Label'),
-      );
-    },
-  );
+    expect(result.transactionCandidates, hasLength(1));
+    expect(result.transactionCandidates.single.amount, Decimal.parse('-10.00'));
+    expect(result.rowErrors, hasLength(1));
+    expect(
+      result.rowErrors.single.message,
+      contains('Some Unrecognized Label'),
+    );
+  });
 
-  test(
-    'a description naming the account holder is tagged as a likely self-transfer, unlike '
-    'a transfer to a family member',
-    () {
-      const page = '''
+  test('a description naming the account holder is tagged as a likely self-transfer, unlike '
+      'a transfer to a family member', () {
+    const page = '''
 CREDIT AGRICOLE
 DE LORRAINE
  RELEVE DE COMPTES EN EUROS N° 001
@@ -1012,22 +972,21 @@ Ancien solde créditeur au 01.01.2024 100,00
 Total des opérations 50,00 20,00
 Nouveau solde créditeur au 31.01.2024 70,00
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([page]),
-        sourceFileName: 'holder.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([page]),
+      sourceFileName: 'holder.pdf',
+    );
 
-      expect(result.rowErrors, isEmpty);
-      final selfTransfer = result.transactionCandidates.firstWhere(
-        (c) => c.description.contains('Doe John'),
-      );
-      expect(selfTransfer.tags, contains('likely-self-transfer'));
-      final familyTransfer = result.transactionCandidates.firstWhere(
-        (c) => c.description.contains('Maman'),
-      );
-      expect(familyTransfer.tags, isNot(contains('likely-self-transfer')));
-    },
-  );
+    expect(result.rowErrors, isEmpty);
+    final selfTransfer = result.transactionCandidates.firstWhere(
+      (c) => c.description.contains('Doe John'),
+    );
+    expect(selfTransfer.tags, contains('likely-self-transfer'));
+    final familyTransfer = result.transactionCandidates.firstWhere(
+      (c) => c.description.contains('Maman'),
+    );
+    expect(familyTransfer.tags, isNot(contains('likely-self-transfer')));
+  });
 
   test(
     'falls back to "Date d\'arrêté" for dating rows when "Nouveau solde" is missing, and '
@@ -1061,11 +1020,9 @@ Total des opérations 10,00 0,00
     },
   );
 
-  test(
-    'a section missing "Ancien solde" reports a clear error instead of silently losing its '
-    'rows',
-    () {
-      const page = '''
+  test('a section missing "Ancien solde" reports a clear error instead of silently losing its '
+      'rows', () {
+    const page = '''
 CREDIT AGRICOLE
 DE LORRAINE
  RELEVE DE COMPTES EN EUROS N° 001
@@ -1075,46 +1032,40 @@ M. Doe John - Compte Chèque n° 123456
 Total des opérations 10,00 0,00
 Nouveau solde créditeur au 31.01.2024 90,00
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([page]),
-        sourceFileName: 'noancien.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([page]),
+      sourceFileName: 'noancien.pdf',
+    );
 
-      expect(result.transactionCandidates, isEmpty);
-      expect(result.rowErrors, hasLength(1));
-      expect(result.rowErrors.single.message, contains('Ancien solde'));
-    },
-  );
+    expect(result.transactionCandidates, isEmpty);
+    expect(result.rowErrors, hasLength(1));
+    expect(result.rowErrors.single.message, contains('Ancien solde'));
+  });
 
-  test(
-    'a document with no recognizable account section reports a clear error instead of '
-    'silently returning nothing',
-    () {
-      const page = '''
+  test('a document with no recognizable account section reports a clear error instead of '
+      'silently returning nothing', () {
+    const page = '''
 CREDIT AGRICOLE
 DE LORRAINE
  RELEVE DE COMPTES EN EUROS N° 001
 Some unexpected layout with no section header at all.
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([page]),
-        sourceFileName: 'weird.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([page]),
+      sourceFileName: 'weird.pdf',
+    );
 
-      expect(result.transactionCandidates, isEmpty);
-      expect(result.rowErrors, hasLength(1));
-      expect(
-        result.rowErrors.single.message,
-        contains('could not find any account section'),
-      );
-    },
-  );
+    expect(result.transactionCandidates, isEmpty);
+    expect(result.rowErrors, hasLength(1));
+    expect(
+      result.rowErrors.single.message,
+      contains('could not find any account section'),
+    );
+  });
 
-  test(
-    'a section with rows on both sides but only one stated total skips the totals check '
-    'instead of risking a false mismatch',
-    () {
-      const page = '''
+  test('a section with rows on both sides but only one stated total skips the totals check '
+      'instead of risking a false mismatch', () {
+    const page = '''
 CREDIT AGRICOLE
 DE LORRAINE
  RELEVE DE COMPTES EN EUROS N° 001
@@ -1126,13 +1077,12 @@ Ancien solde créditeur au 01.01.2024 100,00
 Total des opérations 5,00
 Nouveau solde créditeur au 31.01.2024 95,00
 ''';
-      final result = parser.parse(
-        pageLayoutsFromText([page]),
-        sourceFileName: 'ambiguous.pdf',
-      );
+    final result = parser.parse(
+      pageLayoutsFromText([page]),
+      sourceFileName: 'ambiguous.pdf',
+    );
 
-      expect(result.transactionCandidates, hasLength(2));
-      expect(result.rowErrors, isEmpty);
-    },
-  );
+    expect(result.transactionCandidates, hasLength(2));
+    expect(result.rowErrors, isEmpty);
+  });
 }

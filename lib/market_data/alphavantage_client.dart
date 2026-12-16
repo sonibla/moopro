@@ -98,9 +98,10 @@ class AlphaVantageClient {
       'to_currency': toCurrency,
       'apikey': apiKey,
     });
-    final rate =
-        _expectKey(json, 'Realtime Currency Exchange Rate')
-            as Map<String, dynamic>;
+    final rate = _expectKey(
+      json,
+      'Realtime Currency Exchange Rate',
+    ) as Map<String, dynamic>;
     final lastRefreshed = rate['6. Last Refreshed'] as String;
     return AlphaVantageQuote(
       symbol: rate['1. From_Currency Code'] as String,

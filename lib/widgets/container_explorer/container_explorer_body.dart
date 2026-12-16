@@ -216,8 +216,11 @@ class _ContainerExplorerBodyState extends ConsumerState<ContainerExplorerBody> {
                     onPressed: focus == null
                         ? null
                         : () {
-                            ref.read(transactionFilterProvider.notifier).state =
-                                TransactionFilter(containerId: focus.id);
+                            ref
+                                .read(transactionFilterProvider.notifier)
+                                .state = widget.type == ContainerType.holder
+                                ? TransactionFilter(holderId: focus.id)
+                                : TransactionFilter(budgetId: focus.id);
                             ref.read(selectedTabProvider.notifier).state =
                                 transactionsTabIndex;
                           },

@@ -61,9 +61,8 @@ class TransferFlowScreen extends ConsumerWidget {
       );
       return Dialog(
         child: ConstrainedBox(
-          constraints: BoxConstraints.tightFor(
-            width: width,
-          ).copyWith(maxHeight: screen.height - 80),
+          constraints: BoxConstraints.tightFor(width: width)
+              .copyWith(maxHeight: screen.height - 80),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -61,22 +61,56 @@ void main() {
       expect(result, equals([income]));
     });
 
-    test(
-      'filters by container across any leg slot (out, in, budget out/in)',
-      () {
-        final touchesHolder = _tx(id: 'a', legOutContainerId: 'holderX');
-        final other = _tx(
-          id: 'b',
-          legOutContainerId: 'holderY',
-          legInContainerId: 'holderZ',
-        );
-        final result = applyTransactionFilter([
-          touchesHolder,
-          other,
-        ], const TransactionFilter(containerId: 'holderX'));
-        expect(result, equals([touchesHolder]));
-      },
-    );
+    test('filters by holder across either leg slot (out or in)', () {
+      final touchesHolder = _tx(id: 'a', legOutContainerId: 'holderX');
+      final other = _tx(
+        id: 'b',
+        legOutContainerId: 'holderY',
+        legInContainerId: 'holderZ',
+      );
+      final result = applyTransactionFilter([
+        touchesHolder,
+        other,
+      ], const TransactionFilter(holderId: 'holderX'));
+      expect(result, equals([touchesHolder]));
+    });
+
+    test('filters by budget across either leg slot (out or in)', () {
+      final touchesBudget = _tx(
+        id: 'a',
+        budgetLegOutContainerId: 'budgetX',
+        budgetLegInContainerId: 'budgetY',
+      );
+      final other = _tx(
+        id: 'b',
+        budgetLegOutContainerId: 'budgetZ',
+        budgetLegInContainerId: 'budgetW',
+      );
+      final result = applyTransactionFilter([
+        touchesBudget,
+        other,
+      ], const TransactionFilter(budgetId: 'budgetX'));
+      expect(result, equals([touchesBudget]));
+    });
+
+    test('holder and budget filters combine with AND, not OR, so a '
+        'transaction must match both when both are set', () {
+      final matchesBoth = _tx(
+        id: 'a',
+        legOutContainerId: 'holderX',
+        budgetLegOutContainerId: 'budgetX',
+      );
+      final matchesHolderOnly = _tx(
+        id: 'b',
+        legOutContainerId: 'holderX',
+        budgetLegOutContainerId: 'budgetOther',
+      );
+      final result = applyTransactionFilter([
+        matchesBoth,
+        matchesHolderOnly,
+      ], const TransactionFilter(holderId: 'holderX', budgetId: 'budgetX'));
+      expect(result, equals([matchesBoth]));
+    });
 
     test('filters by asset', () {
       final eur = _tx(id: 'a', legOutAssetId: 'eur', legInAssetId: 'eur');
@@ -129,20 +163,17 @@ void main() {
         );
       });
 
-      test(
-        'all ignores a stale dateRange; custom without a range matches everything',
-        () {
-          final range = DateTimeRange(
-            start: DateTime(2026, 1, 21),
-            end: DateTime(2026, 1, 21),
-          );
-          expect(run(TransactionFilter(dateRange: range)), equals(rows));
-          expect(
-            run(const TransactionFilter(dateScope: DateScope.custom)),
-            equals(rows),
-          );
-        },
-      );
+      test('all ignores a stale dateRange; custom without a range matches everything', () {
+        final range = DateTimeRange(
+          start: DateTime(2026, 1, 21),
+          end: DateTime(2026, 1, 21),
+        );
+        expect(run(TransactionFilter(dateRange: range)), equals(rows));
+        expect(
+          run(const TransactionFilter(dateScope: DateScope.custom)),
+          equals(rows),
+        );
+      });
 
       test('a custom range may lie in the future', () {
         final range = DateTimeRange(
@@ -176,9 +207,8 @@ void main() {
           start: DateTime(2026, 1, 1),
           end: DateTime(2026, 1, 2),
         );
-        final custom = const TransactionFilter(
-          tags: {'x'},
-        ).withDateScope(DateScope.custom, range);
+        final custom = const TransactionFilter(tags: {'x'})
+            .withDateScope(DateScope.custom, range);
         expect(custom.dateRange, range);
         expect(custom.tags, {'x'});
         final past = custom.withDateScope(DateScope.past);
@@ -204,7 +234,7 @@ void main() {
         [matches, wrongKind],
         TransactionFilter(
           kinds: const {TransactionKind.income},
-          containerId: 'holderX',
+          holderId: 'holderX',
           dateScope: DateScope.custom,
           dateRange: DateTimeRange(
             start: DateTime.utc(2026, 1, 1),
@@ -367,11 +397,12 @@ void main() {
 
       const withAll = TransactionFilter(
         kinds: {TransactionKind.income},
-        containerId: 'x',
+        holderId: 'x',
+        budgetId: 'v',
         assetId: 'y',
         tags: {'z', 'w'},
       );
-      expect(withAll.activeCount, equals(4));
+      expect(withAll.activeCount, equals(5));
 
       const withTagsOnly = TransactionFilter(tags: {'z'});
       expect(withTagsOnly.isEmpty, isFalse);

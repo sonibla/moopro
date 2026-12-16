@@ -1330,9 +1330,8 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
                 child: Text(
                   c.amount.toStringAsFixed(2),
                   textAlign: TextAlign.right,
-                  style: AppTheme.amountTextStyle(
-                    theme.textTheme.bodyMedium,
-                  ).copyWith(color: amountColor),
+                  style: AppTheme.amountTextStyle(theme.textTheme.bodyMedium)
+                      .copyWith(color: amountColor),
                 ),
               ),
               const SizedBox(width: 8),
@@ -2174,9 +2173,8 @@ class _PriceCandidateEditDialogState extends State<_PriceCandidateEditDialog> {
               setState(() => _error = 'Enter a valid price.');
               return;
             }
-            Navigator.of(
-              context,
-            ).pop(_PriceEditResult(date: _date, price: price));
+            Navigator.of(context)
+                .pop(_PriceEditResult(date: _date, price: price));
           },
           child: const Text('Save'),
         ),

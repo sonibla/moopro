@@ -16,12 +16,12 @@ Future<SessionCookies?> readSessionCookies(Dio dio) async {
   final jar = _jars[dio];
   if (jar == null) return null;
   final base = Uri.parse(dio.options.baseUrl);
-  final access = (await jar.loadForRequest(
-    base,
-  )).where((c) => c.name == 'access_token').firstOrNull;
-  final refresh = (await jar.loadForRequest(
-    base.resolve('/refresh'),
-  )).where((c) => c.name == 'refresh_token').firstOrNull;
+  final access = (await jar.loadForRequest(base))
+      .where((c) => c.name == 'access_token')
+      .firstOrNull;
+  final refresh = (await jar.loadForRequest(base.resolve('/refresh')))
+      .where((c) => c.name == 'refresh_token')
+      .firstOrNull;
   if (access == null || refresh == null) return null;
   return (access: access.value, refresh: refresh.value);
 }

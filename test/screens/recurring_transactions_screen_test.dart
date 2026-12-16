@@ -329,9 +329,8 @@ void main() {
         overrides: [domainRepositoryProvider.overrideWithValue(repo)],
         child: MaterialApp(
           home: RecurringTemplateFormScreen(
-            existing: _expenseTemplate(
-              id: 'tpl1',
-            ).copyWith(tags: '["subscription"]'),
+            existing: _expenseTemplate(id: 'tpl1')
+                .copyWith(tags: '["subscription"]'),
           ),
         ),
       ),

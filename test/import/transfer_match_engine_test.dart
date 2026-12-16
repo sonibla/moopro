@@ -96,9 +96,8 @@ void main() {
         holderHint: 'Bank B',
       );
 
-      final result = const TransferMatchEngine(
-        dateWindowDays: 3,
-      ).applyMatches(candidates: [a, b]);
+      final result = const TransferMatchEngine(dateWindowDays: 3)
+          .applyMatches(candidates: [a, b]);
 
       expect(result[0].matchedTransfer, isNull);
       expect(result[1].matchedTransfer, isNull);
@@ -238,34 +237,31 @@ void main() {
       expect(result[2].matchedTransfer, isNull);
     });
 
-    test(
-      'leaves a candidate that already has matchedTransfer untouched, and never '
-      'reconsiders it as a match for anyone else',
-      () {
-        final certain = MatchSuggestion.certainPair('other#7');
-        final a = _candidate(
-          file: 'bankA.pdf',
-          row: 0,
-          date: '2024-01-05',
-          amount: '-100.00',
-          holderHint: 'Bank A',
-          matchedTransfer: certain,
-        );
-        final b = _candidate(
-          file: 'bankB.pdf',
-          row: 0,
-          date: '2024-01-05',
-          amount: '100.00',
-          holderHint: 'Bank B',
-        );
+    test('leaves a candidate that already has matchedTransfer untouched, and never '
+        'reconsiders it as a match for anyone else', () {
+      final certain = MatchSuggestion.certainPair('other#7');
+      final a = _candidate(
+        file: 'bankA.pdf',
+        row: 0,
+        date: '2024-01-05',
+        amount: '-100.00',
+        holderHint: 'Bank A',
+        matchedTransfer: certain,
+      );
+      final b = _candidate(
+        file: 'bankB.pdf',
+        row: 0,
+        date: '2024-01-05',
+        amount: '100.00',
+        holderHint: 'Bank B',
+      );
 
-        final result = const TransferMatchEngine().applyMatches(
-          candidates: [a, b],
-        );
+      final result = const TransferMatchEngine().applyMatches(
+        candidates: [a, b],
+      );
 
-        expect(result[0].matchedTransfer, same(certain));
-        expect(result[1].matchedTransfer, isNull);
-      },
-    );
+      expect(result[0].matchedTransfer, same(certain));
+      expect(result[1].matchedTransfer, isNull);
+    });
   });
 }

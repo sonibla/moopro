@@ -146,37 +146,34 @@ void main() {
         );
       });
 
-      test(
-        'stages every ACHAT COMPTANT/SOUSCRIPTION D\'OPC row as a trade with a price candidate',
-        () {
-          final trades = result.transactionCandidates
-              .where((c) => c.tradeAssetHint != null)
-              .toList();
-          expect(trades, hasLength(4));
-          for (final t in trades) {
-            expect(t.amount < Decimal.zero, isTrue);
-          }
-          expect(result.priceCandidates, hasLength(4));
+      test('stages every ACHAT COMPTANT/SOUSCRIPTION D\'OPC row as a trade with a price candidate', () {
+        final trades = result.transactionCandidates
+            .where((c) => c.tradeAssetHint != null)
+            .toList();
+        expect(trades, hasLength(4));
+        for (final t in trades) {
+          expect(t.amount < Decimal.zero, isTrue);
+        }
+        expect(result.priceCandidates, hasLength(4));
 
-          final fund = trades.firstWhere(
-            (t) => t.tradeAssetHint == "PEA PROF.DYNAM.C5D",
-          );
-          expect(fund.amount, Decimal.parse('-300.00'));
-          expect(fund.tradeAssetQuantity, Decimal.parse('2.337'));
+        final fund = trades.firstWhere(
+          (t) => t.tradeAssetHint == "PEA PROF.DYNAM.C5D",
+        );
+        expect(fund.amount, Decimal.parse('-300.00'));
+        expect(fund.tradeAssetQuantity, Decimal.parse('2.337'));
 
-          final etf = trades
-              .where((t) => t.tradeAssetHint == 'AM.SP 500 ETF ACC')
-              .toList();
-          expect(etf, hasLength(2));
-          expect(
-            etf.map((c) => c.amount),
-            containsAll(<Decimal>[
-              Decimal.parse('-516.52'),
-              Decimal.parse('-509.84'),
-            ]),
-          );
-        },
-      );
+        final etf = trades
+            .where((t) => t.tradeAssetHint == 'AM.SP 500 ETF ACC')
+            .toList();
+        expect(etf, hasLength(2));
+        expect(
+          etf.map((c) => c.amount),
+          containsAll(<Decimal>[
+            Decimal.parse('-516.52'),
+            Decimal.parse('-509.84'),
+          ]),
+        );
+      });
 
       test('stages the coupon row as plain income, no trade fields', () {
         final coupon = result.transactionCandidates.firstWhere(
@@ -240,47 +237,39 @@ void main() {
         expect(result.balanceInfo?.closingBalance, Decimal.parse('110'));
       });
 
-      test(
-        'every "VIR" row, regardless of its exact wording, is tagged and resolved as a '
-        'credit via column position, not flagged as unrecognized',
-        () {
-          final transfers = result.transactionCandidates
-              .where((c) => c.description.startsWith('VIR'))
-              .toList();
-          expect(transfers, hasLength(3));
-          for (final c in transfers) {
-            expect(c.amount > Decimal.zero, isTrue, reason: c.description);
-            expect(c.tags, contains('likely-self-transfer'));
-          }
-        },
-      );
+      test('every "VIR" row, regardless of its exact wording, is tagged and resolved as a '
+          'credit via column position, not flagged as unrecognized', () {
+        final transfers = result.transactionCandidates
+            .where((c) => c.description.startsWith('VIR'))
+            .toList();
+        expect(transfers, hasLength(3));
+        for (final c in transfers) {
+          expect(c.amount > Decimal.zero, isTrue, reason: c.description);
+          expect(c.tags, contains('likely-self-transfer'));
+        }
+      });
     },
   );
 
   group('defensive fallbacks', () {
-    test(
-      'defaults an ambiguous transfer to incoming and flags an error with no balance info',
-      () {
-        final pages = pageLayoutsFromText([
-          '''
+    test('defaults an ambiguous transfer to incoming and flags an error with no balance info', () {
+      final pages = pageLayoutsFromText([
+        '''
 RELEVE COMPTE ESPECES : JANVIER 2023
 01/01/2023 VIR Virement depuis BoursoBank 20,00
 ''',
-        ]);
-        final result = parser.parse(pages, sourceFileName: 'synthetic.pdf');
-        expect(result.transactionCandidates, hasLength(1));
-        expect(
-          result.transactionCandidates.single.amount,
-          Decimal.parse('20.00'),
-        );
-        expect(
-          result.rowErrors.any(
-            (e) => e.message.contains('Could not tell which'),
-          ),
-          isTrue,
-        );
-      },
-    );
+      ]);
+      final result = parser.parse(pages, sourceFileName: 'synthetic.pdf');
+      expect(result.transactionCandidates, hasLength(1));
+      expect(
+        result.transactionCandidates.single.amount,
+        Decimal.parse('20.00'),
+      );
+      expect(
+        result.rowErrors.any((e) => e.message.contains('Could not tell which')),
+        isTrue,
+      );
+    });
 
     test('flags an unrecognized row type and defaults it to an expense', () {
       final pages = pageLayoutsFromText([

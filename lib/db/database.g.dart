@@ -1715,10 +1715,14 @@ typedef $$LocalVaultRecordsTableProcessedTableManager =
       LocalVaultRecord,
       PrefetchHooks Function()
     >;
-typedef $$SyncStateTableCreateCompanionBuilder =
-    SyncStateCompanion Function({Value<int> id, Value<int> lastSyncedVersion});
-typedef $$SyncStateTableUpdateCompanionBuilder =
-    SyncStateCompanion Function({Value<int> id, Value<int> lastSyncedVersion});
+typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
+  Value<int> id,
+  Value<int> lastSyncedVersion,
+});
+typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
+  Value<int> id,
+  Value<int> lastSyncedVersion,
+});
 
 class $$SyncStateTableFilterComposer
     extends Composer<_$AppDatabase, $SyncStateTable> {

@@ -210,9 +210,8 @@ class _DragSelectRegionState extends State<DragSelectRegion> {
         },
         child: ScrollConfiguration(
           behavior: _scrollLocked
-              ? ScrollConfiguration.of(
-                  context,
-                ).copyWith(dragDevices: const <PointerDeviceKind>{})
+              ? ScrollConfiguration.of(context)
+                    .copyWith(dragDevices: const <PointerDeviceKind>{})
               : ScrollConfiguration.of(context),
           child: widget.child,
         ),

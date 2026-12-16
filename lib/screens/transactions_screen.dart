@@ -281,9 +281,10 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   }
 
   Future<void> _copy(List<TransactionListItem> items) async {
-    final originals = allRows(
-      items,
-    ).where((r) => _selectedIds.contains(r.id)).map((r) => r.row).toList();
+    final originals = allRows(items)
+        .where((r) => _selectedIds.contains(r.id))
+        .map((r) => r.row)
+        .toList();
     final result = await showCopyTransactionsDialog(
       context,
       count: originals.length,
@@ -307,9 +308,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   }
 
   Future<void> _massEdit(List<TransactionListItem> items) async {
-    final selected = allRows(
-      items,
-    ).where((r) => _selectedIds.contains(r.id)).toList();
+    final selected = allRows(items)
+        .where((r) => _selectedIds.contains(r.id))
+        .toList();
     final result = await showMassEditTagsDialog(
       context,
       count: selected.length,
@@ -330,9 +331,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     TransactionRowItem tapped,
     List<TransactionListItem> items,
   ) async {
-    final cluster = allRows(
-      items,
-    ).where((r) => r.reorderClusterId == tapped.reorderClusterId).toList();
+    final cluster = allRows(items)
+        .where((r) => r.reorderClusterId == tapped.reorderClusterId)
+        .toList();
     final order = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
@@ -555,9 +556,8 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         final item = items[index];
         if (item is NowMarkerItem) return const NowMarkerRow();
         if (item is DateHeaderItem) {
-          final labelStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: Theme.of(context).colorScheme.primary,
-          );
+          final labelStyle = Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: Theme.of(context).colorScheme.primary);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onLongPress: () => _setSelected(item.rowIds, true),

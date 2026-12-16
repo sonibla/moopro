@@ -518,7 +518,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('openTransactions')));
     await tester.pump();
 
-    expect(container.read(transactionFilterProvider).containerId, 'savings');
+    expect(container.read(transactionFilterProvider).budgetId, 'savings');
     expect(container.read(selectedTabProvider), transactionsTabIndex);
   });
 

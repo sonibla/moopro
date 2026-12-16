@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,7 @@ import 'package:moopro/crypto/vault_crypto.dart';
 import 'package:moopro/db/database.dart';
 import 'package:moopro/db/domain_cache_database.dart' as ldb;
 import 'package:moopro/domain/balance_engine.dart';
+import 'package:moopro/domain/calendar_date.dart';
 import 'package:moopro/domain/domain_repository.dart';
 import 'package:moopro/domain/models.dart';
 import 'package:moopro/providers/app_providers.dart';
@@ -48,6 +50,15 @@ class _FakeDomainRepository extends DomainRepository {
   Future<void> keepLocalVersion(String id) async {
     keepLocalCalls.add(id);
   }
+
+  @override
+  Stream<List<ldb.Asset>> watchAssets() => Stream.value(const []);
+
+  @override
+  Stream<List<ldb.Container>> watchContainers() => Stream.value(const []);
+
+  @override
+  Stream<ldb.Setting?> watchSetting(String id) => Stream.value(null);
 }
 
 class _VaultApiStub extends VaultApi {
@@ -183,6 +194,66 @@ void main() {
     expect(repo.keepLocalCalls, isEmpty);
     expect(find.byType(AlertDialog), findsNothing);
   });
+
+  testWidgets(
+    'shows a "What changed" section naming the field(s) that actually '
+    'differ, so a tag-only (or any non-amount) change is visible',
+    (tester) async {
+      MoneyTransaction transaction({required List<String> tags}) =>
+          MoneyTransaction(
+            id: 'r1',
+            postedAt: DateTime.utc(2026, 11, 13),
+            effectiveDate: CalendarDate(2026, 11, 13),
+            kind: TransactionKind.holderTransfer,
+            legOut: TransactionLeg(
+              containerId: 'c1',
+              assetId: 'a1',
+              quantity: Decimal.parse('57.00'),
+            ),
+            legIn: TransactionLeg(
+              containerId: 'c2',
+              assetId: 'a1',
+              quantity: Decimal.parse('57.00'),
+            ),
+            tags: tags,
+          );
+
+      final repo = buildRepo(
+        ConflictComparison(
+          type: VaultRecordTypes.transaction,
+          local: transaction(tags: const []),
+          server: transaction(tags: const ['Coussin Spendings']),
+        ),
+      );
+      await pump(tester, repo);
+
+      expect(find.text('What changed'), findsOneWidget);
+      expect(find.text('Tags:  (none)  →  Coussin Spendings'), findsOneWidget);
+      expect(find.textContaining('Amount:'), findsNothing);
+      expect(find.textContaining('Date:'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'shows "nothing to compare" when local and server are identical on '
+    'every displayed field',
+    (tester) async {
+      final repo = buildRepo(
+        const ConflictComparison(
+          type: VaultRecordTypes.setting,
+          local: Setting(id: 'r1', value: 'same-value'),
+          server: Setting(id: 'r1', value: 'same-value'),
+        ),
+      );
+      await pump(tester, repo);
+
+      expect(find.text('What changed'), findsOneWidget);
+      expect(
+        find.text('These are identical — nothing to compare.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets(
     'falls back to server-only when the local snapshot is unavailable — '

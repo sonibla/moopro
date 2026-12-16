@@ -152,6 +152,11 @@ class AuthController extends StateNotifier<AuthFlowState> {
       final user = await ref.read(authApiProvider).getCurrentUser();
       await _afterLogin(user, password: '', authenticated: needsChallenge);
       return (ok: true, error: null);
+    } on DioException catch (e) {
+      final message = e.response?.statusCode == 401
+          ? 'Your session has expired. Please log in again.'
+          : 'Could not reach the server. Please check your connection and try again.';
+      return (ok: false, error: message);
     } catch (e) {
       return (ok: false, error: 'Could not resume your session: $e');
     }

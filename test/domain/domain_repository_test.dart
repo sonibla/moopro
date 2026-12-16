@@ -152,6 +152,7 @@ DomainRepository _buildRepository(
   VaultApi vaultApi,
   Uint8List dek, {
   bool Function()? canSync,
+  void Function(List<VaultRecordConflict> conflicts)? onSyncConflict,
 }) {
   final syncEngine = SyncEngine(db: syncDb, vaultApi: vaultApi);
   final balanceEngine = BalanceEngine(cacheDb);
@@ -163,6 +164,7 @@ DomainRepository _buildRepository(
     balanceEngine: balanceEngine,
     vaultSession: vaultSession,
     canSync: canSync ?? () => true,
+    onSyncConflict: onSyncConflict,
   );
 }
 
@@ -2244,6 +2246,66 @@ void main() {
       await deviceB.cacheDb.close();
     });
 
+    test('a conflict whose abandoned edit matches the winning server content '
+        'exactly is auto-resolved, not surfaced to the user', () async {
+      final sharedServer = <VaultRecordResponse>[];
+      final reportedConflicts = <VaultRecordConflict>[];
+      final deviceA = _buildRepository(
+        AppDatabase(NativeDatabase.memory()),
+        DomainCacheDatabase(NativeDatabase.memory()),
+        FakeVaultApi(sharedServerRecords: sharedServer),
+        dek,
+      );
+      final deviceB = _buildRepository(
+        AppDatabase(NativeDatabase.memory()),
+        DomainCacheDatabase(NativeDatabase.memory()),
+        FakeVaultApi(sharedServerRecords: sharedServer),
+        dek,
+        onSyncConflict: reportedConflicts.addAll,
+      );
+
+      await deviceA.ensureExternalContainer();
+      await deviceB.ensureExternalContainer();
+
+      final bank = await deviceA.createContainer(
+        name: 'Bank',
+        containerType: ContainerType.holder,
+      );
+      await deviceA.syncNow();
+      await deviceB.syncNow();
+
+      await deviceA.createContainer(
+        id: bank.id,
+        name: 'Bank (renamed)',
+        containerType: ContainerType.holder,
+      );
+      await deviceA.syncNow();
+
+      await deviceB.createContainer(
+        id: bank.id,
+        name: 'Bank (renamed)',
+        containerType: ContainerType.holder,
+      );
+      final result = await deviceB.syncNow();
+
+      expect(result.conflicts, isEmpty);
+      expect(reportedConflicts, isEmpty);
+
+      final statuses = await deviceB.watchRecordStatuses().first;
+      expect(statuses[bank.id], equals(RecordSyncStatus.synced));
+
+      final stillConflicted = await deviceB.watchConflictedRecords().first;
+      expect(stillConflicted, isEmpty);
+
+      final comparison = await deviceB.loadConflictComparison(bank.id);
+      expect(comparison.local, isNull);
+
+      await deviceA.syncDb.close();
+      await deviceA.cacheDb.close();
+      await deviceB.syncDb.close();
+      await deviceB.cacheDb.close();
+    });
+
     Future<(DomainRepository, MoneyContainer, List<VaultRecordResponse>)>
     buildConflict() async {
       final sharedServer = <VaultRecordResponse>[];
@@ -3256,19 +3318,17 @@ void main() {
                     ..where((r) => r.type.equals(VaultRecordTypes.transaction)))
                   .get())
               .single;
-      final json =
-          jsonDecode(
-                utf8.decode(
-                  await VaultCrypto.decryptRecord(
-                    dek: dek,
-                    recordId: txRecord.id,
-                    type: txRecord.type,
-                    ciphertext: txRecord.ciphertext,
-                    nonce: txRecord.nonce,
-                  ),
-                ),
-              )
-              as Map<String, dynamic>;
+      final json = jsonDecode(
+        utf8.decode(
+          await VaultCrypto.decryptRecord(
+            dek: dek,
+            recordId: txRecord.id,
+            type: txRecord.type,
+            ciphertext: txRecord.ciphertext,
+            nonce: txRecord.nonce,
+          ),
+        ),
+      ) as Map<String, dynamic>;
       (json['legIn'] as Map<String, dynamic>)['balanceAfter'] = '999';
       final stale = await VaultCrypto.encryptRecord(
         dek: dek,

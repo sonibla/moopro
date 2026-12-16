@@ -11,9 +11,8 @@ Future<void> main() async {
   var rootUri = pkg['rootUri'] as String;
   if (!rootUri.endsWith('/')) rootUri = '$rootUri/';
   final root = configFile.absolute.uri.resolve(rootUri);
-  final src = File.fromUri(
-    root.resolve('lib/font_awesome_flutter.dart'),
-  ).readAsStringSync();
+  final src = File.fromUri(root.resolve('lib/font_awesome_flutter.dart'))
+      .readAsStringSync();
 
   final decl = RegExp(
     r'  /// (.+) icon\n  ///\n  /// https://[^\n]*\n  /// ([^\n]*)\n'

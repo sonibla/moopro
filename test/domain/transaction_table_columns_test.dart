@@ -55,41 +55,35 @@ void main() {
     _container('revolut', type: 'holder'),
   ];
 
-  test(
-    'income: budget path is the budget-leg breadcrumb, holder path is the holder leg',
-    () {
-      final row = _tx(
-        kind: TransactionKind.income,
-        legOut: externalHolderContainerId,
-        legIn: 'bank',
-        budgetLegOut: externalBudgetContainerId,
-        budgetLegIn: 'savings',
-      );
-      final cols = transactionTableColumns(row, containers);
-      expect(cols.budget, (name: 'savings', path: 'savings', icon: null));
-      expect(cols.holderPath, 'bank');
-    },
-  );
+  test('income: budget path is the budget-leg breadcrumb, holder path is the holder leg', () {
+    final row = _tx(
+      kind: TransactionKind.income,
+      legOut: externalHolderContainerId,
+      legIn: 'bank',
+      budgetLegOut: externalBudgetContainerId,
+      budgetLegIn: 'savings',
+    );
+    final cols = transactionTableColumns(row, containers);
+    expect(cols.budget, (name: 'savings', path: 'savings', icon: null));
+    expect(cols.holderPath, 'bank');
+  });
 
-  test(
-    'expense: budget path uses the nested breadcrumb, holder path is the holder leg',
-    () {
-      final row = _tx(
-        kind: TransactionKind.expense,
-        legOut: 'bank',
-        legIn: externalHolderContainerId,
-        budgetLegOut: 'restaurants',
-        budgetLegIn: externalBudgetContainerId,
-      );
-      final cols = transactionTableColumns(row, containers);
-      expect(cols.budget, (
-        name: 'restaurants',
-        path: 'spendings › restaurants',
-        icon: null,
-      ));
-      expect(cols.holderPath, 'bank');
-    },
-  );
+  test('expense: budget path uses the nested breadcrumb, holder path is the holder leg', () {
+    final row = _tx(
+      kind: TransactionKind.expense,
+      legOut: 'bank',
+      legIn: externalHolderContainerId,
+      budgetLegOut: 'restaurants',
+      budgetLegIn: externalBudgetContainerId,
+    );
+    final cols = transactionTableColumns(row, containers);
+    expect(cols.budget, (
+      name: 'restaurants',
+      path: 'spendings › restaurants',
+      icon: null,
+    ));
+    expect(cols.holderPath, 'bank');
+  });
 
   test('holderTransfer: holder path is "from → to", budget path is null', () {
     final row = _tx(

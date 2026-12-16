@@ -91,9 +91,9 @@ class _MassEditTagsDialogState extends State<_MassEditTagsDialog> {
         FilledButton(
           onPressed: _add.isEmpty && _remove.isEmpty
               ? null
-              : () => Navigator.of(
-                  context,
-                ).pop((add: _add, remove: _remove.toList()..sort())),
+              : () =>
+                    Navigator.of(context)
+                        .pop((add: _add, remove: _remove.toList()..sort())),
           child: const Text('Apply'),
         ),
       ],

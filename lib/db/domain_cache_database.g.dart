@@ -4887,28 +4887,26 @@ abstract class _$DomainCacheDatabase extends GeneratedDatabase {
   ];
 }
 
-typedef $$AssetsTableCreateCompanionBuilder =
-    AssetsCompanion Function({
-      required String id,
-      required String kind,
-      required String symbol,
-      required String name,
-      Value<String?> alphaVantageSymbol,
-      Value<String?> displaySymbol,
-      Value<bool> deleted,
-      Value<int> rowid,
-    });
-typedef $$AssetsTableUpdateCompanionBuilder =
-    AssetsCompanion Function({
-      Value<String> id,
-      Value<String> kind,
-      Value<String> symbol,
-      Value<String> name,
-      Value<String?> alphaVantageSymbol,
-      Value<String?> displaySymbol,
-      Value<bool> deleted,
-      Value<int> rowid,
-    });
+typedef $$AssetsTableCreateCompanionBuilder = AssetsCompanion Function({
+  required String id,
+  required String kind,
+  required String symbol,
+  required String name,
+  Value<String?> alphaVantageSymbol,
+  Value<String?> displaySymbol,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+typedef $$AssetsTableUpdateCompanionBuilder = AssetsCompanion Function({
+  Value<String> id,
+  Value<String> kind,
+  Value<String> symbol,
+  Value<String> name,
+  Value<String?> alphaVantageSymbol,
+  Value<String?> displaySymbol,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
 
 class $$AssetsTableFilterComposer
     extends Composer<_$DomainCacheDatabase, $AssetsTable> {
@@ -5132,26 +5130,24 @@ typedef $$AssetsTableProcessedTableManager =
       Asset,
       PrefetchHooks Function()
     >;
-typedef $$ContainersTableCreateCompanionBuilder =
-    ContainersCompanion Function({
-      required String id,
-      required String name,
-      required String containerType,
-      Value<String?> parentId,
-      Value<String?> icon,
-      Value<bool> deleted,
-      Value<int> rowid,
-    });
-typedef $$ContainersTableUpdateCompanionBuilder =
-    ContainersCompanion Function({
-      Value<String> id,
-      Value<String> name,
-      Value<String> containerType,
-      Value<String?> parentId,
-      Value<String?> icon,
-      Value<bool> deleted,
-      Value<int> rowid,
-    });
+typedef $$ContainersTableCreateCompanionBuilder = ContainersCompanion Function({
+  required String id,
+  required String name,
+  required String containerType,
+  Value<String?> parentId,
+  Value<String?> icon,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+typedef $$ContainersTableUpdateCompanionBuilder = ContainersCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> containerType,
+  Value<String?> parentId,
+  Value<String?> icon,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
 
 class $$ContainersTableFilterComposer
     extends Composer<_$DomainCacheDatabase, $ContainersTable> {
@@ -6446,20 +6442,18 @@ typedef $$BalanceCheckpointsTableProcessedTableManager =
       BalanceCheckpoint,
       PrefetchHooks Function()
     >;
-typedef $$SettingsTableCreateCompanionBuilder =
-    SettingsCompanion Function({
-      required String id,
-      required String value,
-      Value<bool> deleted,
-      Value<int> rowid,
-    });
-typedef $$SettingsTableUpdateCompanionBuilder =
-    SettingsCompanion Function({
-      Value<String> id,
-      Value<String> value,
-      Value<bool> deleted,
-      Value<int> rowid,
-    });
+typedef $$SettingsTableCreateCompanionBuilder = SettingsCompanion Function({
+  required String id,
+  required String value,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
+typedef $$SettingsTableUpdateCompanionBuilder = SettingsCompanion Function({
+  Value<String> id,
+  Value<String> value,
+  Value<bool> deleted,
+  Value<int> rowid,
+});
 
 class $$SettingsTableFilterComposer
     extends Composer<_$DomainCacheDatabase, $SettingsTable> {

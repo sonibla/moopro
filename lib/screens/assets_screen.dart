@@ -360,9 +360,8 @@ class _AssetsScreenState extends ConsumerState<AssetsScreen> {
         else
           Text(
             'No price',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.tertiary,
-            ),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Theme.of(context).colorScheme.tertiary),
           ),
         quantityLine,
       ],

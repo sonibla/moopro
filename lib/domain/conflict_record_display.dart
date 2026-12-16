@@ -27,6 +27,8 @@ class ConflictRecordDisplay {
   final ConflictRecordAmount? amount;
   final List<String> tags;
 
+  final List<ConflictField> fields;
+
   const ConflictRecordDisplay({
     required this.icon,
     required this.iconColor,
@@ -34,6 +36,7 @@ class ConflictRecordDisplay {
     this.detailParts = const [],
     this.amount,
     this.tags = const [],
+    this.fields = const [],
   });
 
   static const unavailable = ConflictRecordDisplay(
@@ -41,6 +44,46 @@ class ConflictRecordDisplay {
     iconColor: Colors.grey,
     title: 'Not available',
   );
+}
+
+class ConflictField {
+  final String label;
+  final String value;
+
+  const ConflictField(this.label, this.value);
+}
+
+class ConflictFieldDiff {
+  final String label;
+  final String from;
+  final String to;
+
+  const ConflictFieldDiff({
+    required this.label,
+    required this.from,
+    required this.to,
+  });
+}
+
+List<ConflictFieldDiff> diffConflictFields(
+  ConflictRecordDisplay local,
+  ConflictRecordDisplay server,
+) {
+  final serverByLabel = {for (final f in server.fields) f.label: f.value};
+  final diffs = <ConflictFieldDiff>[];
+  for (final field in local.fields) {
+    final serverValue = serverByLabel[field.label];
+    if (serverValue != null && serverValue != field.value) {
+      diffs.add(
+        ConflictFieldDiff(
+          label: field.label,
+          from: field.value,
+          to: serverValue,
+        ),
+      );
+    }
+  }
+  return diffs;
 }
 
 class ConflictLookups {
@@ -94,17 +137,31 @@ ConflictRecordDisplay describeConflictRecord(
         iconColor: Colors.blueGrey,
         title: '${a.name} (${a.symbol})',
         detailParts: [_assetKindLabel(a.kind)],
+        fields: [
+          ConflictField('Name', a.name),
+          ConflictField('Symbol', a.symbol),
+          ConflictField('Kind', _assetKindLabel(a.kind)),
+        ],
       );
 
     case MoneyContainer c:
+      final containerTypeLabel = c.containerType == ContainerType.holder
+          ? 'Holder account'
+          : 'Budget category';
       return ConflictRecordDisplay(
         icon: Icons.account_tree_outlined,
         iconColor: Colors.blueGrey,
         title: lookups.breadcrumb(c.id),
-        detailParts: [
-          c.containerType == ContainerType.holder
-              ? 'Holder account'
-              : 'Budget category',
+        detailParts: [containerTypeLabel],
+        fields: [
+          ConflictField('Name', c.name),
+          ConflictField(
+            'Location',
+            c.parentId == null
+                ? '(top level)'
+                : lookups.breadcrumb(c.parentId!),
+          ),
+          ConflictField('Type', containerTypeLabel),
         ],
       );
 
@@ -139,6 +196,24 @@ ConflictRecordDisplay describeConflictRecord(
                 sign: amountSignOfKind(t.kind),
               ),
         tags: t.tags,
+        fields: [
+          ConflictField('Accounts', title),
+          ConflictField(
+            'Date',
+            dateTimeFormatPrefs.formatCalendarDate(t.effectiveDate),
+          ),
+          ConflictField(
+            'Note',
+            (t.note == null || t.note!.isEmpty) ? '(none)' : t.note!,
+          ),
+          ConflictField('Tags', t.tags.isEmpty ? '(none)' : t.tags.join(', ')),
+          ConflictField(
+            'Amount',
+            asset == null
+                ? '(unknown asset)'
+                : '${t.legOut.quantity} ${asset.symbol}',
+          ),
+        ],
       );
 
     case PriceSnapshot p:
@@ -150,6 +225,13 @@ ConflictRecordDisplay describeConflictRecord(
           '${p.price} ${lookups.assetLabel(p.currencyAssetId)}',
           'as of ${dateTimeFormatPrefs.formatDate(p.date)}',
         ],
+        fields: [
+          ConflictField(
+            'Price',
+            '${p.price} ${lookups.assetLabel(p.currencyAssetId)}',
+          ),
+          ConflictField('Date', dateTimeFormatPrefs.formatDate(p.date)),
+        ],
       );
 
     case Setting s:
@@ -158,6 +240,7 @@ ConflictRecordDisplay describeConflictRecord(
         iconColor: Colors.blueGrey,
         title: lookups.settingLabels[s.id] ?? 'Setting',
         detailParts: [s.value],
+        fields: [ConflictField('Value', s.value)],
       );
 
     default:

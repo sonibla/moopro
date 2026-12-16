@@ -4,6 +4,7 @@ import 'package:moopro/import/bank_parsers/pdf/boursorama_pea_cash_parser.dart';
 import 'package:moopro/import/bank_parsers/statement_parser.dart';
 
 import 'pdf_fixture_helpers.dart';
+
 import 'package:moopro/domain/calendar_date.dart';
 
 final _examplePages = pageLayoutsFromText([
@@ -51,20 +52,17 @@ Quantité: 2
 void main() {
   final parser = BoursoramaPeaCashParser();
 
-  test(
-    'canParse recognizes the PEA cash statement, rejects a checking-account one',
-    () {
-      expect(parser.canParse(_examplePages), isTrue);
-      expect(
-        parser.canParse(
-          pageLayoutsFromText(const [
-            'MOUVEMENTS EN EUR Extrait de votre compte en EUR',
-          ]),
-        ),
-        isFalse,
-      );
-    },
-  );
+  test('canParse recognizes the PEA cash statement, rejects a checking-account one', () {
+    expect(parser.canParse(_examplePages), isTrue);
+    expect(
+      parser.canParse(
+        pageLayoutsFromText(const [
+          'MOUVEMENTS EN EUR Extrait de votre compte en EUR',
+        ]),
+      ),
+      isFalse,
+    );
+  });
 
   group('real sample', () {
     late StatementParseResult result;
@@ -72,17 +70,14 @@ void main() {
       () => result = parser.parse(_examplePages, sourceFileName: 'pea.pdf'),
     );
 
-    test(
-      'works around the spurious leading "1 " in "Nouveau solde en EUR" via reconciliation',
-      () {
-        expect(result.balanceInfo?.openingBalance, Decimal.parse('84.17'));
-        expect(result.balanceInfo?.closingBalance, Decimal.parse('507.25'));
-        expect(
-          result.balanceInfo?.closingBalance,
-          isNot(Decimal.parse('1507.25')),
-        );
-      },
-    );
+    test('works around the spurious leading "1 " in "Nouveau solde en EUR" via reconciliation', () {
+      expect(result.balanceInfo?.openingBalance, Decimal.parse('84.17'));
+      expect(result.balanceInfo?.closingBalance, Decimal.parse('507.25'));
+      expect(
+        result.balanceInfo?.closingBalance,
+        isNot(Decimal.parse('1507.25')),
+      );
+    });
 
     test('parses all 4 rows with no row errors, reconciling exactly', () {
       expect(result.rowErrors, isEmpty);
@@ -98,17 +93,14 @@ void main() {
       );
     });
 
-    test(
-      'resolves the ambiguous internal transfer as a credit via balance reconciliation',
-      () {
-        final transfer = result.transactionCandidates.firstWhere(
-          (c) => c.description.contains('Virement depuis BoursoBank'),
-        );
-        expect(transfer.amount, Decimal.parse('500.00'));
-        expect(transfer.tags, contains('likely-self-transfer'));
-        expect(transfer.tradeAssetHint, isNull);
-      },
-    );
+    test('resolves the ambiguous internal transfer as a credit via balance reconciliation', () {
+      final transfer = result.transactionCandidates.firstWhere(
+        (c) => c.description.contains('Virement depuis BoursoBank'),
+      );
+      expect(transfer.amount, Decimal.parse('500.00'));
+      expect(transfer.tags, contains('likely-self-transfer'));
+      expect(transfer.tradeAssetHint, isNull);
+    });
 
     test(
       'stages the ACHAT COMPTANT row as a trade with a paired price candidate',
@@ -150,92 +142,78 @@ void main() {
     );
   });
 
-  group(
-    'real sample 2 ("Reprise solde compte" carried-over balance, from an anonymized real PDF)',
-    () {
-      late StatementParseResult result;
-      setUp(
-        () => result = parser.parse(
-          loadPdfLayoutFixture('boursorama_pea_cash_reprise_solde_real'),
-          sourceFileName: 'reprise.pdf',
-        ),
-      );
+  group('real sample 2 ("Reprise solde compte" carried-over balance, from an anonymized real PDF)', () {
+    late StatementParseResult result;
+    setUp(
+      () => result = parser.parse(
+        loadPdfLayoutFixture('boursorama_pea_cash_reprise_solde_real'),
+        sourceFileName: 'reprise.pdf',
+      ),
+    );
 
-      test(
-        'recognizes "Reprise solde compte" as a credit, not an unrecognized row',
-        () {
-          expect(result.rowErrors, isEmpty);
-          final reprise = result.transactionCandidates.firstWhere(
-            (c) => c.description.startsWith('Reprise solde compte'),
-          );
-          expect(reprise.amount, Decimal.parse('198.28'));
-          expect(reprise.tags, contains('account-balance-carryover'));
-          expect(reprise.tags, isNot(contains('likely-self-transfer')));
-        },
-      );
+    test(
+      'recognizes "Reprise solde compte" as a credit, not an unrecognized row',
+      () {
+        expect(result.rowErrors, isEmpty);
+        final reprise = result.transactionCandidates.firstWhere(
+          (c) => c.description.startsWith('Reprise solde compte'),
+        );
+        expect(reprise.amount, Decimal.parse('198.28'));
+        expect(reprise.tags, contains('account-balance-carryover'));
+        expect(reprise.tags, isNot(contains('likely-self-transfer')));
+      },
+    );
 
-      test(
-        'reconciles opening 0 against the closing balance despite the spurious leading "1 "',
-        () {
-          expect(result.balanceInfo?.openingBalance, Decimal.zero);
-          expect(result.balanceInfo?.closingBalance, Decimal.parse('198.28'));
-          expect(
-            result.balanceInfo?.closingBalance,
-            isNot(Decimal.parse('1198.28')),
-          );
-        },
+    test('reconciles opening 0 against the closing balance despite the spurious leading "1 "', () {
+      expect(result.balanceInfo?.openingBalance, Decimal.zero);
+      expect(result.balanceInfo?.closingBalance, Decimal.parse('198.28'));
+      expect(
+        result.balanceInfo?.closingBalance,
+        isNot(Decimal.parse('1198.28')),
       );
-    },
-  );
+    });
+  });
 
   group('defensive fallbacks', () {
-    test(
-      'defaults an ambiguous transfer to incoming and flags an error with no balance info',
-      () {
-        final pages = pageLayoutsFromText([
-          '''
+    test('defaults an ambiguous transfer to incoming and flags an error with no balance info', () {
+      final pages = pageLayoutsFromText([
+        '''
 Compte à vue P.E.A.
 Date opération Libellé Date
 01/01/2023 VIR Virement depuis BoursoBank 01/01/2023 20,00
 ''',
-        ]);
-        final result = parser.parse(pages, sourceFileName: 'synthetic.pdf');
-        expect(result.transactionCandidates, hasLength(1));
-        expect(
-          result.transactionCandidates.single.amount,
-          Decimal.parse('20.00'),
-        );
-        expect(
-          result.rowErrors.any(
-            (e) => e.message.contains('Could not tell which'),
-          ),
-          isTrue,
-        );
-      },
-    );
+      ]);
+      final result = parser.parse(pages, sourceFileName: 'synthetic.pdf');
+      expect(result.transactionCandidates, hasLength(1));
+      expect(
+        result.transactionCandidates.single.amount,
+        Decimal.parse('20.00'),
+      );
+      expect(
+        result.rowErrors.any((e) => e.message.contains('Could not tell which')),
+        isTrue,
+      );
+    });
 
-    test(
-      'flags a trade row missing "Nom de la valeur"/"Quantité" and stages it as a plain expense',
-      () {
-        final pages = pageLayoutsFromText([
-          '''
+    test('flags a trade row missing "Nom de la valeur"/"Quantité" and stages it as a plain expense', () {
+      final pages = pageLayoutsFromText([
+        '''
 Compte à vue P.E.A.
 Date opération Libellé Date
 01/01/2023 ACHAT COMPTANT 01/01/2023 50,00
 ''',
-        ]);
-        final result = parser.parse(pages, sourceFileName: 'synthetic2.pdf');
-        expect(result.transactionCandidates, hasLength(1));
-        final c = result.transactionCandidates.single;
-        expect(c.amount, Decimal.parse('-50.00'));
-        expect(c.tradeAssetHint, isNull);
-        expect(result.priceCandidates, isEmpty);
-        expect(
-          result.rowErrors.any((e) => e.message.contains('Nom de la valeur')),
-          isTrue,
-        );
-      },
-    );
+      ]);
+      final result = parser.parse(pages, sourceFileName: 'synthetic2.pdf');
+      expect(result.transactionCandidates, hasLength(1));
+      final c = result.transactionCandidates.single;
+      expect(c.amount, Decimal.parse('-50.00'));
+      expect(c.tradeAssetHint, isNull);
+      expect(result.priceCandidates, isEmpty);
+      expect(
+        result.rowErrors.any((e) => e.message.contains('Nom de la valeur')),
+        isTrue,
+      );
+    });
 
     test('flags an unrecognized row type and defaults it to an expense', () {
       final pages = pageLayoutsFromText([
