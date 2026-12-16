@@ -19,6 +19,8 @@ class ApiClient {
             BaseOptions(
               baseUrl: baseUrl ?? ApiConfig.baseUrl,
               contentType: 'application/json',
+              connectTimeout: const Duration(seconds: 8),
+              receiveTimeout: const Duration(seconds: 15),
             ),
           ),
       tokenStore = tokenStore ?? TokenStore() {

@@ -12,6 +12,7 @@ void main() {
     SyncSummary summary, {
     bool? serverAvailable = true,
     bool offlineVault = false,
+    bool degraded = false,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -28,6 +29,7 @@ void main() {
               knownVaultsOverride: () async => [],
             );
             if (offlineVault) controller.state = const AuthOfflineReady();
+            if (degraded) controller.state = const AuthDegraded('a@b.com');
             return controller;
           }),
         ],
@@ -145,6 +147,37 @@ void main() {
       );
 
       expect(find.text('Log in to sync'), findsNothing);
+      expect(find.text('Offline'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a degraded (offline-unlocked online vault) with a reachable server '
+    'shows "Reconnect to sync" instead of the normal summary',
+    (tester) async {
+      await pump(
+        tester,
+        const SyncSummary(pendingCount: 3, conflictedCount: 0),
+        degraded: true,
+      );
+
+      expect(find.text('Reconnect to sync'), findsOneWidget);
+      expect(find.text('3 pending'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a degraded vault with no server reachable falls back to the normal '
+    '"Offline" summary, not the CTA',
+    (tester) async {
+      await pump(
+        tester,
+        const SyncSummary(pendingCount: 0, conflictedCount: 0),
+        serverAvailable: false,
+        degraded: true,
+      );
+
+      expect(find.text('Reconnect to sync'), findsNothing);
       expect(find.text('Offline'), findsOneWidget);
     },
   );

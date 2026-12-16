@@ -5,11 +5,11 @@ import 'providers/app_providers.dart';
 import 'providers/auth_controller.dart';
 import 'screens/app_shell.dart';
 import 'screens/auth_entry_screen.dart';
+import 'screens/session_resuming_screen.dart';
 import 'screens/vault_picker_screen.dart';
 import 'screens/vault_unlock_screen.dart';
 import 'theme/app_scroll_behavior.dart';
 import 'theme/app_theme.dart';
-import 'widgets/app_startup_loading_screen.dart';
 
 void main() {
   runApp(const ProviderScope(child: MooproApp()));
@@ -22,7 +22,9 @@ class MooproApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
     final themeMode = switch (authState) {
-      AuthReady() || AuthOfflineReady() => ref.watch(themeModeProvider),
+      AuthReady() ||
+      AuthOfflineReady() ||
+      AuthDegraded() => ref.watch(themeModeProvider),
       _ => ThemeMode.system,
     };
     return MaterialApp(
@@ -45,7 +47,7 @@ class _AuthGate extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     return switch (authState) {
       AuthLoggedOut() || AuthLoggingIn() => const AuthEntryScreen(),
-      AuthResumingSession() => const AppStartupLoadingScaffold(),
+      AuthResumingSession(:final vault) => SessionResumingScreen(vault: vault),
       AuthNeedsVaultSelection() => const VaultPickerScreen(),
       AuthNeedsVaultSetup() ||
       AuthNeedsUnlock() ||
@@ -53,7 +55,7 @@ class _AuthGate extends ConsumerWidget {
       AuthOfflineNeedsSetup() ||
       AuthOfflineNeedsUnlock() ||
       AuthOfflineUnlocking() => const VaultUnlockScreen(),
-      AuthReady() || AuthOfflineReady() => const AppShell(),
+      AuthReady() || AuthOfflineReady() || AuthDegraded() => const AppShell(),
     };
   }
 }

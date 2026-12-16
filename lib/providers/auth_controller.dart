@@ -36,7 +36,8 @@ class AuthLoggingIn extends AuthFlowState {
 }
 
 class AuthResumingSession extends AuthFlowState {
-  const AuthResumingSession();
+  final VaultRegistryEntry vault;
+  const AuthResumingSession(this.vault);
 }
 
 class AuthNeedsVaultSetup extends AuthFlowState {
@@ -75,6 +76,11 @@ class AuthOfflineReady extends AuthFlowState {
   const AuthOfflineReady();
 }
 
+class AuthDegraded extends AuthFlowState {
+  final String email;
+  const AuthDegraded(this.email);
+}
+
 class AuthNeedsVaultSelection extends AuthFlowState {
   final List<VaultRegistryEntry> vaults;
 
@@ -97,20 +103,18 @@ class ActiveVaultCannotBeDeletedException implements Exception {
 
 class AuthController extends StateNotifier<AuthFlowState> {
   final Ref ref;
-  final Future<bool> Function()? _hasStoredSessionOverride;
-  final Future<List<VaultRegistryEntry>> Function()? _knownVaultsOverride;
+  final Future<bool> Function()? hasStoredSessionOverride;
+  final Future<List<VaultRegistryEntry>> Function()? knownVaultsOverride;
   final Future<bool> Function({required String reason}) _authenticate;
   StreamSubscription<void>? _crossTabSub;
 
   AuthController(
     this.ref, {
     Stream<void>? crossTabSessionChanges,
-    Future<bool> Function()? hasStoredSessionOverride,
-    Future<List<VaultRegistryEntry>> Function()? knownVaultsOverride,
+    this.hasStoredSessionOverride,
+    this.knownVaultsOverride,
     Future<bool> Function({required String reason})? authenticate,
-  }) : _hasStoredSessionOverride = hasStoredSessionOverride,
-       _knownVaultsOverride = knownVaultsOverride,
-       _authenticate = authenticate ?? authenticateForLocalUnlock,
+  }) : _authenticate = authenticate ?? authenticateForLocalUnlock,
        super(const AuthLoggedOut()) {
     _crossTabSub = (crossTabSessionChanges ?? watchTokenStoreChangedElsewhere())
         .listen((_) => _handleCrossTabSessionChange());
@@ -119,8 +123,9 @@ class AuthController extends StateNotifier<AuthFlowState> {
 
   Future<void> _checkKnownVaults() async {
     try {
-      final vaults = _knownVaultsOverride != null
-          ? await _knownVaultsOverride()
+      final override = knownVaultsOverride;
+      final vaults = override != null
+          ? await override()
           : await _vaultRegistry.list();
       if (state is! AuthLoggedOut) return;
       if (vaults.isEmpty) return;
@@ -140,25 +145,41 @@ class AuthController extends StateNotifier<AuthFlowState> {
         .connectedAccounts(),
   );
 
-  Future<({bool ok, String? error})> _restoreSession(String email) async {
+  Future<({bool ok, String? error, bool sessionInvalid})> _restoreSession(
+    String email, {
+    bool silent = false,
+    VaultRegistryEntry? vault,
+  }) async {
+    assert(silent || vault != null, 'vault is required unless silent');
     try {
       final client = ref.read(apiClientProvider);
       final needsChallenge = !client.tokenStore.hasInMemory(email);
       if (needsChallenge && !await _authenticate(reason: 'Sign in to moopro')) {
-        return (ok: false, error: null);
+        return (ok: false, error: null, sessionInvalid: false);
       }
-      state = const AuthResumingSession();
-      if (!await client.activateSession(email)) return (ok: false, error: null);
+      if (!silent) state = AuthResumingSession(vault!);
+      final callSite = state;
+      if (!await client.activateSession(email)) {
+        return (ok: false, error: null, sessionInvalid: true);
+      }
       final user = await ref.read(authApiProvider).getCurrentUser();
+      if (!identical(state, callSite)) {
+        return (ok: false, error: null, sessionInvalid: false);
+      }
       await _afterLogin(user, password: '', authenticated: needsChallenge);
-      return (ok: true, error: null);
+      return (ok: true, error: null, sessionInvalid: false);
     } on DioException catch (e) {
-      final message = e.response?.statusCode == 401
+      final sessionInvalid = e.response?.statusCode == 401;
+      final message = sessionInvalid
           ? 'Your session has expired. Please log in again.'
           : 'Could not reach the server. Please check your connection and try again.';
-      return (ok: false, error: message);
+      return (ok: false, error: message, sessionInvalid: sessionInvalid);
     } catch (e) {
-      return (ok: false, error: 'Could not resume your session: $e');
+      return (
+        ok: false,
+        error: 'Could not resume your session: $e',
+        sessionInvalid: false,
+      );
     }
   }
 
@@ -182,7 +203,8 @@ class AuthController extends StateNotifier<AuthFlowState> {
   }
 
   Future<bool> _hasStoredSession() async {
-    if (_hasStoredSessionOverride != null) return _hasStoredSessionOverride();
+    final override = hasStoredSessionOverride;
+    if (override != null) return override();
     return ref.read(apiClientProvider).tokenStore.hasSession();
   }
 
@@ -442,15 +464,108 @@ class AuthController extends StateNotifier<AuthFlowState> {
       return;
     }
     final email = vault.email;
-    String? error;
-    if (email != null &&
+    final hasSession =
+        email != null &&
         (await ref.read(apiClientProvider).tokenStore.connectedAccounts())
-            .contains(email)) {
-      final result = await _restoreSession(email);
-      if (result.ok) return;
-      error = result.error;
+            .contains(email);
+    if (!hasSession) {
+      state = AuthLoggedOut(prefillEmail: email);
+      return;
     }
-    state = AuthLoggedOut(prefillEmail: email, error: error);
+    if (ref.read(serverAvailableProvider).value == false &&
+        await _tryDegradedUnlock(vault, email)) {
+      return;
+    }
+    final result = await _restoreSession(email, vault: vault);
+    if (result.ok) return;
+    if (result.error != null && await _tryDegradedUnlock(vault, email)) {
+      return;
+    }
+    state = AuthLoggedOut(prefillEmail: email, error: result.error);
+  }
+
+  Future<bool> _tryDegradedUnlock(
+    VaultRegistryEntry vault,
+    String email,
+  ) async {
+    ref.read(activeVaultProvider.notifier).state = vault;
+    if (!await _vaultSession.tryUnlockFromLocalCache()) return false;
+    await _touchActiveVault();
+    state = AuthDegraded(email);
+    return true;
+  }
+
+  Future<void> useVaultOffline(VaultRegistryEntry vault) async {
+    final email = vault.email;
+    if (email == null) return;
+    if (await _tryDegradedUnlock(vault, email)) return;
+    state = AuthLoggedOut(
+      prefillEmail: email,
+      error: 'No offline copy of this vault is available on this device.',
+    );
+  }
+
+  Future<void> cancelSessionResume() async {
+    if (state is! AuthResumingSession) return;
+    await showVaultPicker();
+  }
+
+  Future<void> skipToOfflineCopy(VaultRegistryEntry vault) async {
+    if (state is! AuthResumingSession) return;
+    final email = vault.email;
+    if (email == null || !await _tryDegradedUnlock(vault, email)) {
+      state = AuthLoggedOut(
+        prefillEmail: email,
+        error: 'No offline copy of this vault is available on this device.',
+      );
+    }
+  }
+
+  Future<void> attemptBackgroundResume() async {
+    final current = state;
+    if (current is! AuthDegraded) return;
+    if (!ref.read(apiClientProvider).tokenStore.hasInMemory(current.email)) {
+      return;
+    }
+    final result = await _restoreSession(current.email, silent: true);
+    if (result.ok) {
+      await ref.read(domainRepositoryProvider).syncNow();
+      return;
+    }
+    _giveUpIfSessionInvalid(current, result);
+  }
+
+  Future<void> reconnect() async {
+    final current = state;
+    if (current is! AuthDegraded) return;
+    final result = await _restoreSession(current.email, silent: true);
+    if (result.ok) {
+      await ref.read(domainRepositoryProvider).syncNow();
+      return;
+    }
+    _giveUpIfSessionInvalid(current, result);
+  }
+
+  void _giveUpIfSessionInvalid(
+    AuthDegraded degraded,
+    ({bool ok, String? error, bool sessionInvalid}) result,
+  ) {
+    if (!result.sessionInvalid || !identical(state, degraded)) return;
+    _vaultSession.lock();
+    ref.invalidate(domainCacheDatabaseProvider);
+    state = AuthLoggedOut(prefillEmail: degraded.email, error: result.error);
+  }
+
+  Future<VaultRegistryEntry?> offlineCapableVaultFor(String email) async {
+    final vaults = await _vaultRegistry.list();
+    for (final vault in vaults) {
+      if (vault.kind == VaultKind.online && vault.email == email) {
+        if (await LocalUnlockStore(vaultId: vault.id).isOptedIn()) {
+          return vault;
+        }
+      }
+    }
+    return null;
   }
 
   void returnToLoginScreen() {
@@ -474,8 +589,9 @@ class AuthController extends StateNotifier<AuthFlowState> {
   Future<void> lockAndShowVaultPicker() => showVaultPicker();
 
   Future<bool> hasKnownVaults() async {
-    final vaults = _knownVaultsOverride != null
-        ? await _knownVaultsOverride()
+    final override = knownVaultsOverride;
+    final vaults = override != null
+        ? await override()
         : await _vaultRegistry.list();
     return vaults.isNotEmpty;
   }

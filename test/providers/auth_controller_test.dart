@@ -170,9 +170,11 @@ class _FakeAuthApi extends AuthApi {
   }
 
   DioException? getCurrentUserError;
+  int getCurrentUserCalls = 0;
 
   @override
   Future<UserApiResponse> getCurrentUser() async {
+    getCurrentUserCalls++;
     final error = getCurrentUserError;
     if (error != null) throw error;
     return loginResponseUser;
@@ -1165,6 +1167,340 @@ void main() {
         (state as AuthLoggedOut).error,
         'Could not reach the server. Please check your connection and try again.',
       );
+    });
+  });
+
+  group('AuthController degraded (offline-unlocked online vault)', () {
+    Future<ProviderContainer> buildContainer({
+      required _FakeAuthApi authApi,
+      required _FakeVaultSessionManager vaultSession,
+      _FakeDomainRepositoryForAttach? domainRepository,
+      bool? serverAvailable,
+    }) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final registry = _testRegistry(
+        VaultRegistryDatabase(NativeDatabase.memory()),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          vaultRegistryProvider.overrideWithValue(registry),
+          vaultSessionManagerProvider.overrideWithValue(vaultSession),
+          authApiProvider.overrideWithValue(authApi),
+          if (domainRepository != null)
+            domainRepositoryProvider.overrideWithValue(domainRepository),
+          if (serverAvailable != null)
+            serverAvailableProvider.overrideWith(
+              (ref) => Stream.value(serverAvailable),
+            ),
+          authControllerProvider.overrideWith(
+            (ref) => AuthController(
+              ref,
+              crossTabSessionChanges: const Stream<void>.empty(),
+              hasStoredSessionOverride: () async => false,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    Future<VaultRegistryEntry> connectedVault(
+      ProviderContainer container,
+    ) async {
+      final vault = await container
+          .read(vaultRegistryProvider)
+          .resolveOnlineVault(email: _testUser.email, label: 'Vault');
+      final tokenStore = container.read(apiClientProvider).tokenStore;
+      tokenStore.useAccount(_testUser.email);
+      await tokenStore.saveTokens(
+        accessToken: 'fake-access',
+        refreshToken: 'fake-refresh',
+      );
+      return vault;
+    }
+
+    test('selectVault lands on AuthDegraded when the server is already known '
+        'to be down and this vault has a local-unlock cache', () async {
+      final authApi = _FakeAuthApi();
+      final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+        serverAvailable: false,
+      );
+      final vault = await connectedVault(container);
+      container.listen(serverAvailableProvider, (previous, next) {});
+      await Future<void>.delayed(Duration.zero);
+
+      await container.read(authControllerProvider.notifier).selectVault(vault);
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthDegraded>());
+      expect((state as AuthDegraded).email, _testUser.email);
+      expect(authApi.getCurrentUserCalls, 0);
+    });
+
+    test('selectVault falls back to AuthDegraded when _restoreSession fails '
+        '(network error) and this vault has a local-unlock cache', () async {
+      final authApi = _FakeAuthApi()
+        ..getCurrentUserError = DioException(
+          requestOptions: RequestOptions(path: '/users/me'),
+          type: DioExceptionType.connectionError,
+        );
+      final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+      );
+      final vault = await connectedVault(container);
+
+      await container.read(authControllerProvider.notifier).selectVault(vault);
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthDegraded>());
+      expect((state as AuthDegraded).email, _testUser.email);
+    });
+
+    test('selectVault falls through to AuthLoggedOut with an error when no '
+        'local-unlock cache exists for this vault', () async {
+      final authApi = _FakeAuthApi()
+        ..getCurrentUserError = DioException(
+          requestOptions: RequestOptions(path: '/users/me'),
+          type: DioExceptionType.connectionError,
+        );
+      final vaultSession = _FakeVaultSessionManager();
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+      );
+      final vault = await connectedVault(container);
+
+      await container.read(authControllerProvider.notifier).selectVault(vault);
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthLoggedOut>());
+      expect((state as AuthLoggedOut).error, isNotNull);
+    });
+
+    test(
+      'selectVault never attempts the local cache for an account with no '
+      "stored session at all, even if this vault's cache exists — nothing "
+      'to resume means straight to the login screen, same as before this '
+      'feature. (The other "fail without touching the cache" case — a '
+      "cancelled OS challenge, also `error: null` — is covered by "
+      '`session_restore_test.dart`\'s "a cancelled prompt..." test, which '
+      'exercises the real challenge path this fake harness doesn\'t.)',
+      () async {
+        final authApi = _FakeAuthApi();
+        final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+        final container = await buildContainer(
+          authApi: authApi,
+          vaultSession: vaultSession,
+        );
+        final vault = await container
+            .read(vaultRegistryProvider)
+            .resolveOnlineVault(email: _testUser.email, label: 'Vault');
+
+        await container
+            .read(authControllerProvider.notifier)
+            .selectVault(vault);
+
+        final state = container.read(authControllerProvider);
+        expect(state, isA<AuthLoggedOut>());
+        expect(authApi.getCurrentUserCalls, 0);
+      },
+    );
+
+    test('attemptBackgroundResume is a no-op when the account\'s tokens are '
+        'not in memory — never risks a surprise OS challenge', () async {
+      final authApi = _FakeAuthApi();
+      final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+      );
+      final controller = container.read(authControllerProvider.notifier);
+      controller.state = const AuthDegraded('nobody@example.com');
+
+      await controller.attemptBackgroundResume();
+
+      expect(container.read(authControllerProvider), isA<AuthDegraded>());
+      expect(authApi.getCurrentUserCalls, 0);
+    });
+
+    test('attemptBackgroundResume upgrades to AuthReady and triggers a sync '
+        'once the server is reachable again', () async {
+      final authApi = _FakeAuthApi()..loginResponseUser = _testUser;
+      final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+      final domainRepository = _FakeDomainRepositoryForAttach();
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+        domainRepository: domainRepository,
+      );
+      await connectedVault(container);
+      final controller = container.read(authControllerProvider.notifier);
+      controller.state = const AuthDegraded('test@example.com');
+
+      await controller.attemptBackgroundResume();
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthReady>());
+      expect((state as AuthReady).user.email, _testUser.email);
+      expect(domainRepository.syncCalled, isTrue);
+    });
+
+    test(
+      'reconnect upgrades to AuthReady and triggers a sync on success',
+      () async {
+        final authApi = _FakeAuthApi()..loginResponseUser = _testUser;
+        final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+        final domainRepository = _FakeDomainRepositoryForAttach();
+        final container = await buildContainer(
+          authApi: authApi,
+          vaultSession: vaultSession,
+          domainRepository: domainRepository,
+        );
+        await connectedVault(container);
+        final controller = container.read(authControllerProvider.notifier);
+        controller.state = const AuthDegraded('test@example.com');
+
+        await controller.reconnect();
+
+        final state = container.read(authControllerProvider);
+        expect(state, isA<AuthReady>());
+        expect(domainRepository.syncCalled, isTrue);
+      },
+    );
+
+    test('reconnect falls back to the plain login screen, prefilled, when the '
+        'stored session is actually invalid', () async {
+      final authApi = _FakeAuthApi()
+        ..getCurrentUserError = DioException(
+          requestOptions: RequestOptions(path: '/users/me'),
+          response: Response(
+            requestOptions: RequestOptions(path: '/users/me'),
+            statusCode: 401,
+          ),
+        );
+      final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+      );
+      await connectedVault(container);
+      final controller = container.read(authControllerProvider.notifier);
+      controller.state = const AuthDegraded('test@example.com');
+
+      await controller.reconnect();
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthLoggedOut>());
+      expect((state as AuthLoggedOut).prefillEmail, 'test@example.com');
+      expect(state.error, 'Your session has expired. Please log in again.');
+      expect(vaultSession.currentDek, isNull);
+    });
+
+    test('reconnect against a merely-unreachable server (not a revoked '
+        'session) stays on AuthDegraded, unlocked, instead of giving up on '
+        'the vault over a transient network failure', () async {
+      final authApi = _FakeAuthApi()
+        ..getCurrentUserError = DioException(
+          requestOptions: RequestOptions(path: '/users/me'),
+          type: DioExceptionType.connectionError,
+        );
+      final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+      );
+      await connectedVault(container);
+      final controller = container.read(authControllerProvider.notifier);
+      controller.state = const AuthDegraded('test@example.com');
+      await vaultSession.tryUnlockFromLocalCache();
+
+      await controller.reconnect();
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthDegraded>());
+      expect((state as AuthDegraded).email, 'test@example.com');
+      expect(vaultSession.currentDek, isNotNull);
+    });
+
+    test("attemptBackgroundResume gives up on the vault (locks it, drops to "
+        'AuthLoggedOut) once it finds the session is genuinely revoked, '
+        "instead of silently retrying the same dead session on every future "
+        "serverAvailableProvider tick", () async {
+      final authApi = _FakeAuthApi()
+        ..getCurrentUserError = DioException(
+          requestOptions: RequestOptions(path: '/users/me'),
+          response: Response(
+            requestOptions: RequestOptions(path: '/users/me'),
+            statusCode: 401,
+          ),
+        );
+      final vaultSession = _FakeVaultSessionManager(cachedDekAvailable: true);
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+      );
+      await connectedVault(container);
+      final controller = container.read(authControllerProvider.notifier);
+      controller.state = const AuthDegraded('test@example.com');
+      await vaultSession.tryUnlockFromLocalCache();
+
+      await controller.attemptBackgroundResume();
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthLoggedOut>());
+      expect(vaultSession.currentDek, isNull);
+    });
+
+    test('offlineCapableVaultFor finds an online vault with an opted-in '
+        'local-unlock cache for the given email', () async {
+      final authApi = _FakeAuthApi();
+      final vaultSession = _FakeVaultSessionManager();
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+      );
+      final registry = container.read(vaultRegistryProvider);
+      final vault = await registry.resolveOnlineVault(
+        email: 'cached@example.com',
+        label: 'Vault',
+      );
+      await LocalUnlockStore(vaultId: vault.id)
+          .enableAndStore(Uint8List.fromList(const [1, 2, 3]));
+      final controller = container.read(authControllerProvider.notifier);
+
+      final found = await controller.offlineCapableVaultFor(
+        'cached@example.com',
+      );
+
+      expect(found?.id, vault.id);
+    });
+
+    test('offlineCapableVaultFor returns null when no vault for this email has '
+        'local unlock opted in', () async {
+      final authApi = _FakeAuthApi();
+      final vaultSession = _FakeVaultSessionManager();
+      final container = await buildContainer(
+        authApi: authApi,
+        vaultSession: vaultSession,
+      );
+      final registry = container.read(vaultRegistryProvider);
+      await registry.resolveOnlineVault(
+        email: 'nocache@example.com',
+        label: 'Vault',
+      );
+      final controller = container.read(authControllerProvider.notifier);
+
+      final found = await controller.offlineCapableVaultFor(
+        'nocache@example.com',
+      );
+
+      expect(found, isNull);
     });
   });
 

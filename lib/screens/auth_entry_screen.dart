@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../crypto/local_unlock_gate.dart';
 import '../providers/auth_controller.dart';
+import '../vault/vault_registry.dart';
 
 enum _AuthMode { login, register }
 
@@ -35,6 +36,8 @@ class _AuthEntryScreenState extends ConsumerState<AuthEntryScreen> {
   bool _requestSent = false;
   bool _registerSubmitting = false;
   bool _privacyAccepted = false;
+
+  VaultRegistryEntry? _offlineCapableVault;
   late final TapGestureRecognizer _privacyTap = TapGestureRecognizer()
     ..onTap = () =>
         (widget.openUrl ?? _defaultOpenUrl)(Uri.parse(privacyPolicyUrl));
@@ -62,6 +65,23 @@ class _AuthEntryScreenState extends ConsumerState<AuthEntryScreen> {
   static Future<void> _defaultOpenUrl(Uri url) =>
       launchUrl(url, mode: LaunchMode.externalApplication);
 
+  Future<void> _checkOfflineCapableVault(String? email) async {
+    if (email == null || email.isEmpty) {
+      if (mounted && _offlineCapableVault != null) {
+        setState(() => _offlineCapableVault = null);
+      }
+      return;
+    }
+    try {
+      final vault = await ref
+          .read(authControllerProvider.notifier)
+          .offlineCapableVaultFor(email);
+      if (mounted) setState(() => _offlineCapableVault = vault);
+    } catch (_) {
+      if (mounted) setState(() => _offlineCapableVault = null);
+    }
+  }
+
   @override
   void dispose() {
     _privacyTap.dispose();
@@ -80,6 +100,11 @@ class _AuthEntryScreenState extends ConsumerState<AuthEntryScreen> {
           next.prefillEmail != null &&
           _emailController.text.isEmpty) {
         _emailController.text = next.prefillEmail!;
+      }
+      if (next is AuthLoggedOut && next.error != null) {
+        _checkOfflineCapableVault(next.prefillEmail ?? _emailController.text);
+      } else if (_offlineCapableVault != null) {
+        setState(() => _offlineCapableVault = null);
       }
     });
     final authState = ref.watch(authControllerProvider);
@@ -215,6 +240,17 @@ class _AuthEntryScreenState extends ConsumerState<AuthEntryScreen> {
               child: SelectableText(
                 error,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          if (error != null && _offlineCapableVault != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: OutlinedButton.icon(
+                onPressed: () => ref
+                    .read(authControllerProvider.notifier)
+                    .selectVault(_offlineCapableVault!),
+                icon: const Icon(Icons.folder_open),
+                label: const Text('Open offline copy on this device'),
               ),
             ),
           FilledButton(

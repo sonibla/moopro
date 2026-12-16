@@ -84,10 +84,25 @@ class _VaultTile extends ConsumerWidget {
                   'opened ${_relativeTime(vault.lastOpenedAt)}',
       ),
       onTap: () => ref.read(authControllerProvider.notifier).selectVault(vault),
-      trailing: IconButton(
-        icon: const Icon(Icons.delete_outline),
-        tooltip: 'Delete this vault\'s local data',
-        onPressed: () => _confirmDelete(context, ref),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!isOffline)
+            IconButton(
+              icon: const Icon(Icons.cloud_off_outlined),
+              tooltip:
+                  'Use offline — skip trying to connect, straight to the '
+                  'local copy',
+              onPressed: () => ref
+                  .read(authControllerProvider.notifier)
+                  .useVaultOffline(vault),
+            ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete this vault\'s local data',
+            onPressed: () => _confirmDelete(context, ref),
+          ),
+        ],
       ),
     );
   }

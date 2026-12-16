@@ -49,16 +49,47 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (_vaultStillOpen) rethrow;
       }
     });
+    if (ref.read(authControllerProvider) is AuthDegraded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showDegradedBanner(context);
+      });
+    }
+  }
+
+  void _showDegradedBanner(BuildContext context) {
+    ScaffoldMessenger.of(context).showMaterialBanner(
+      MaterialBanner(
+        content: const Text(
+          "Not connected to the server. Changes are saved on this "
+          "device and will sync once you're back online.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                ref.read(authControllerProvider.notifier).reconnect(),
+            child: const Text('Reconnect'),
+          ),
+          TextButton(
+            onPressed: () =>
+                ScaffoldMessenger.of(context).hideCurrentMaterialBanner(),
+            child: const Text('Dismiss'),
+          ),
+        ],
+      ),
+    );
   }
 
   bool get _vaultStillOpen {
     if (!mounted) return false;
     final state = ref.read(authControllerProvider);
-    return state is AuthReady || state is AuthOfflineReady;
+    return state is AuthReady ||
+        state is AuthOfflineReady ||
+        state is AuthDegraded;
   }
 
   Future<void> _startupWork(DomainRepository repo) async {
-    if (ref.read(authControllerProvider) is! AuthOfflineReady) {
+    final authState = ref.read(authControllerProvider);
+    if (authState is! AuthOfflineReady && authState is! AuthDegraded) {
       try {
         await repo.syncNow();
       } catch (e) {
@@ -109,6 +140,18 @@ class _AppShellState extends ConsumerState<AppShell> {
         }
       });
     }
+    ref.listen<AsyncValue<bool>>(serverAvailableProvider, (previous, next) {
+      if (next.value == true) {
+        ref.read(authControllerProvider.notifier).attemptBackgroundResume();
+      }
+    });
+    ref.listen<AuthFlowState>(authControllerProvider, (previous, next) {
+      if (next is AuthDegraded && previous is! AuthDegraded) {
+        _showDegradedBanner(context);
+      } else if (previous is AuthDegraded && next is! AuthDegraded) {
+        ScaffoldMessenger.of(context).hideCurrentMaterialBanner();
+      }
+    });
     return FutureBuilder<void>(
       future: _localInit,
       builder: (context, snapshot) {

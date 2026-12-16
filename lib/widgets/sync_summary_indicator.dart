@@ -69,6 +69,14 @@ class SyncSummaryIndicator extends ConsumerWidget {
         label: const Text('Log in to sync'),
       );
     }
+    final isDegraded = ref.watch(authControllerProvider) is AuthDegraded;
+    if (isDegraded && serverAvailable.value == true) {
+      return TextButton.icon(
+        onPressed: () => ref.read(authControllerProvider.notifier).reconnect(),
+        icon: const Icon(Icons.sync_problem, size: 18),
+        label: const Text('Reconnect to sync'),
+      );
+    }
 
     final summary = ref.watch(syncSummaryProvider);
     final theme = Theme.of(context);

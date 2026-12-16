@@ -58,6 +58,12 @@ class _RecordingAuthController extends AuthController {
     lastVault = entry;
     if (deleteVaultError != null) throw deleteVaultError!;
   }
+
+  @override
+  Future<void> useVaultOffline(VaultRegistryEntry vault) async {
+    lastAction = 'useVaultOffline';
+    lastVault = vault;
+  }
 }
 
 void main() {
@@ -138,6 +144,21 @@ void main() {
     expect(controller.lastAction, 'selectVault');
     expect(controller.lastVault, _offlineVault);
   });
+
+  testWidgets(
+    'the "use offline" action only appears for an online vault, and calls '
+    'useVaultOffline without touching selectVault',
+    (tester) async {
+      await pump(tester, vaults: [_onlineVault, _offlineVault]);
+
+      expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.cloud_off_outlined));
+
+      expect(controller.lastAction, 'useVaultOffline');
+      expect(controller.lastVault, _onlineVault);
+    },
+  );
 
   testWidgets('"Log into an account" returns to the login screen', (
     tester,

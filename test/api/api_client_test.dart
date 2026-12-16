@@ -22,18 +22,16 @@ class _FakeAdapter implements HttpClientAdapter {
 }
 
 class FakeTokenStore extends TokenStore {
-  String? _accessToken;
-  String? _refreshToken;
+  String? accessToken;
+  String? refreshToken;
 
-  FakeTokenStore({String? accessToken, String? refreshToken})
-    : _accessToken = accessToken,
-      _refreshToken = refreshToken;
+  FakeTokenStore({this.accessToken, this.refreshToken});
 
   @override
-  Future<String?> readAccessToken() async => _accessToken;
+  Future<String?> readAccessToken() async => accessToken;
 
   @override
-  Future<String?> readRefreshToken() async => _refreshToken;
+  Future<String?> readRefreshToken() async => refreshToken;
 
   @override
   Future<void> saveTokens({
@@ -42,14 +40,14 @@ class FakeTokenStore extends TokenStore {
     String? accessCookie,
     String? refreshCookie,
   }) async {
-    _accessToken = accessToken;
-    if (refreshToken != null) _refreshToken = refreshToken;
+    this.accessToken = accessToken;
+    if (refreshToken != null) this.refreshToken = refreshToken;
   }
 
   @override
   Future<void> clear() async {
-    _accessToken = null;
-    _refreshToken = null;
+    accessToken = null;
+    refreshToken = null;
   }
 }
 

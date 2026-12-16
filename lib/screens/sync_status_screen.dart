@@ -6,6 +6,7 @@ import '../domain/conflict_record_display.dart';
 import '../domain/models.dart' show Setting, VaultRecordTypes;
 import '../domain/recurring_template_mapping.dart' show assetFromCacheRow;
 import '../providers/app_providers.dart';
+import '../providers/auth_controller.dart';
 import '../widgets/conflict_record_tile.dart';
 import '../widgets/sync_conflict_comparison_dialog.dart';
 import '../widgets/sync_summary_indicator.dart';
@@ -84,6 +85,8 @@ class SyncStatusScreen extends ConsumerWidget {
       serverAvailable: serverAvailable.value,
     );
     final theme = Theme.of(context);
+    final isDegraded = ref.watch(authControllerProvider) is AuthDegraded;
+    final canAct = serverAvailable.value == true;
 
     final conflicted = ref.watch(conflictedRecordsProvider).value ?? const [];
     final pending = ref.watch(pendingRecordsProvider).value ?? const [];
@@ -101,9 +104,15 @@ class SyncStatusScreen extends ConsumerWidget {
                 child: Text(display.label, style: theme.textTheme.titleMedium),
               ),
               TextButton(
-                onPressed: () =>
-                    ref.read(domainRepositoryProvider).syncNow(force: true),
-                child: const Text('Sync now'),
+                onPressed: !canAct
+                    ? null
+                    : isDegraded
+                    ? () =>
+                          ref.read(authControllerProvider.notifier).reconnect()
+                    : () => ref
+                          .read(domainRepositoryProvider)
+                          .syncNow(force: true),
+                child: Text(isDegraded ? 'Reconnect' : 'Sync now'),
               ),
             ],
           ),

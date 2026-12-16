@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:moopro/api/api_client.dart';
 import 'package:moopro/api/auth_api.dart';
 import 'package:moopro/api/models.dart';
+import 'package:moopro/crypto/local_unlock_store.dart';
 import 'package:moopro/db/vault_registry_database.dart';
 import 'package:moopro/providers/app_providers.dart';
 import 'package:moopro/providers/auth_controller.dart';
@@ -685,6 +688,114 @@ void main() {
 
       expect(found, isTrue);
       expect(opened, [Uri.parse('https://moopro.sonibla.com/#privacy')]);
+    });
+  });
+
+  group('offline-copy fallback on a login failure', () {
+    testWidgets(
+      'shows "Open offline copy on this device" next to the error when an '
+      'offline-capable vault exists for the typed email',
+      (tester) async {
+        final registry = VaultRegistry(
+          VaultRegistryDatabase(NativeDatabase.memory()),
+        );
+        final vault = await tester.runAsync(
+          () => registry.resolveOnlineVault(
+            email: 'cached@example.com',
+            label: 'Vault',
+          ),
+        );
+        await tester.runAsync(
+          () =>
+              LocalUnlockStore(vaultId: vault!.id)
+                  .enableAndStore(Uint8List.fromList(const [1, 2, 3])),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            authApiProvider.overrideWithValue(_FakeAuthApi()),
+            vaultRegistryProvider.overrideWithValue(registry),
+            authControllerProvider.overrideWith((ref) => AuthController(ref)),
+          ],
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: AuthEntryScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final controller = container.read(authControllerProvider.notifier);
+
+        controller.state = const AuthLoggedOut(
+          prefillEmail: 'cached@example.com',
+          error: 'Incorrect email or password',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Open offline copy on this device'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'does not show the offline-copy action when no vault is cached for '
+      'the typed email',
+      (tester) async {
+        final container = await pump(tester, authApi: _FakeAuthApi());
+        final controller = container.read(authControllerProvider.notifier);
+
+        controller.state = const AuthLoggedOut(
+          prefillEmail: 'nobody@example.com',
+          error: 'Incorrect email or password',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Open offline copy on this device'), findsNothing);
+      },
+    );
+
+    testWidgets('hides the action again once the error clears', (tester) async {
+      final registry = VaultRegistry(
+        VaultRegistryDatabase(NativeDatabase.memory()),
+      );
+      final vault = await tester.runAsync(
+        () => registry.resolveOnlineVault(
+          email: 'cached@example.com',
+          label: 'Vault',
+        ),
+      );
+      await tester.runAsync(
+        () =>
+            LocalUnlockStore(vaultId: vault!.id)
+                .enableAndStore(Uint8List.fromList(const [1, 2, 3])),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authApiProvider.overrideWithValue(_FakeAuthApi()),
+          vaultRegistryProvider.overrideWithValue(registry),
+          authControllerProvider.overrideWith((ref) => AuthController(ref)),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: AuthEntryScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final controller = container.read(authControllerProvider.notifier);
+      controller.state = const AuthLoggedOut(
+        prefillEmail: 'cached@example.com',
+        error: 'Incorrect email or password',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Open offline copy on this device'), findsOneWidget);
+
+      controller.state = const AuthLoggedOut();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open offline copy on this device'), findsNothing);
     });
   });
 }

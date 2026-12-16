@@ -19,6 +19,7 @@ import 'package:moopro/domain/balance_engine.dart';
 import 'package:moopro/domain/domain_repository.dart';
 import 'package:moopro/domain/models.dart' show SettingIds;
 import 'package:moopro/providers/app_providers.dart';
+import 'package:moopro/providers/auth_controller.dart';
 import 'package:moopro/screens/sync_status_screen.dart';
 import 'package:moopro/sync/sync_engine.dart';
 
@@ -98,6 +99,18 @@ class _FixedDekVaultSession extends VaultSessionManager {
   Uint8List? get currentDek => _dek;
 }
 
+class _RecordingAuthController extends AuthController {
+  bool reconnectCalled = false;
+
+  _RecordingAuthController(super.ref)
+    : super(knownVaultsOverride: () async => []);
+
+  @override
+  Future<void> reconnect() async {
+    reconnectCalled = true;
+  }
+}
+
 void main() {
   late AppDatabase syncDb;
   late ldb.DomainCacheDatabase cacheDb;
@@ -120,12 +133,31 @@ void main() {
     await cacheDb.close();
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  _RecordingAuthController? recordingController;
+
+  Future<void> pump(
+    WidgetTester tester, {
+    bool? serverAvailable = true,
+    bool degraded = false,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           domainRepositoryProvider.overrideWithValue(repo),
-          serverAvailableProvider.overrideWith((ref) => Stream.value(true)),
+          serverAvailableProvider.overrideWith(
+            (ref) => serverAvailable == null
+                ? const Stream<bool>.empty()
+                : Stream.value(serverAvailable),
+          ),
+          authControllerProvider.overrideWith((ref) {
+            recordingController = _RecordingAuthController(ref);
+            if (degraded) {
+              recordingController!.state = const AuthDegraded(
+                'test@example.com',
+              );
+            }
+            return recordingController!;
+          }),
         ],
         child: const MaterialApp(home: SyncStatusScreen()),
       ),
@@ -190,4 +222,49 @@ void main() {
 
     expect(find.text('Hide amounts'), findsOneWidget);
   });
+
+  group('degraded (offline-unlocked online vault)', () {
+    testWidgets(
+      'labels the button "Reconnect" instead of "Sync now", and tapping '
+      'it calls AuthController.reconnect — not a doomed syncNow() against '
+      'a session that does not exist',
+      (tester) async {
+        await pump(tester, degraded: true);
+
+        expect(find.widgetWithText(TextButton, 'Reconnect'), findsOneWidget);
+        expect(find.text('Sync now'), findsNothing);
+
+        await tester.tap(find.text('Reconnect'));
+
+        expect(recordingController!.reconnectCalled, isTrue);
+      },
+    );
+
+    testWidgets(
+      'the "Reconnect" button is disabled while the server is unreachable',
+      (tester) async {
+        await pump(tester, degraded: true, serverAvailable: false);
+
+        final button = tester.widget<TextButton>(
+          find.widgetWithText(TextButton, 'Reconnect'),
+        );
+
+        expect(button.onPressed, isNull);
+      },
+    );
+  });
+
+  testWidgets(
+    'the "Sync now" button is disabled while the server is unreachable '
+    '(not just while degraded)',
+    (tester) async {
+      await pump(tester, serverAvailable: false);
+
+      final button = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Sync now'),
+      );
+
+      expect(button.onPressed, isNull);
+    },
+  );
 }

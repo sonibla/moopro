@@ -56,6 +56,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
     final user = authState is AuthReady ? authState.user : null;
+    final signedInEmail = switch (authState) {
+      AuthReady(user: final u) => u.email,
+      AuthDegraded(email: final e) => e,
+      _ => null,
+    };
     final apiKeySetting = ref
         .watch(settingStreamProvider(SettingIds.alphavantageApiKey))
         .value;
@@ -65,7 +70,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('Signed in as ${user?.email ?? ''}'),
+        Text('Signed in as ${signedInEmail ?? ''}'),
         const SizedBox(height: 24),
         ListTile(
           leading: const Icon(Icons.vpn_key_outlined),
